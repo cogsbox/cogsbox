@@ -2553,6 +2553,8 @@ export function createSchemaBox<
             sql: {
               ...targetField.config.sql,
               field: fieldName,
+              // Keep client ID tracking while excluding the parent's SQL primary key.
+              pk: false,
               isForeignKey: true,
             },
           };

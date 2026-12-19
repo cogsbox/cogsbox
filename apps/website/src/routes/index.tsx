@@ -1,21 +1,16 @@
 import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { Icon, Logo } from "../Icons";
-import { ShapeArt, StateArt } from "../Illustrations";
-import { libraries, names, descriptions, examples, type Library } from "../catalog";
+import { AgentArt, ShapeArt, StateArt } from "../Illustrations";
+import { libraries, names, descriptions } from "../catalog";
 import { Example, Installer } from "../Example";
 import { AgentGuide } from "../AgentGuide";
 
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
-  const [lib, setLib] = useState<Library>("shape");
-  const [index, setIndex] = useState(0);
+  const [step, setStep] = useState(1);
   const install = useRef<HTMLDialogElement>(null);
-  function choose(library: Library, position: number) {
-    setLib(library);
-    setIndex(position);
-  }
   return (
     <div id="cogsbox" aria-busy={!useHydrated()}>
       <div className="cb-page">
@@ -27,7 +22,8 @@ function Home() {
             </a>
           </h1>
           <nav className="cb-headnav" aria-label="Main navigation">
-            <a href="#examples">Examples</a>
+            <a href="#examples">Features</a>
+            <a href="/examples">Examples</a>
             <a href="#ai">
               <span className="cb-long">AI &amp; code</span>
               <span className="cb-short">AI</span>
@@ -50,8 +46,8 @@ function Home() {
                 <div className="cb-intro">
                   <h2>{names[id]}</h2>
                   <p>{descriptions[id]}</p>
-                  <a href="#examples" onClick={() => choose(id, 0)}>
-                    Try {names[id]} <Icon name="down" size={18} />
+                  <a href="#examples" onClick={() => setStep(id === "shape" ? 1 : 3)}>
+                    {id === "shape" ? "Try Shape" : "Try State"} <Icon name="down" size={18} />
                   </a>
                 </div>
                 <div className="cb-figure" aria-hidden="true">
@@ -60,33 +56,22 @@ function Home() {
               </article>
             ))}
           </div>
-          <section className="cb-examples" id="examples" aria-labelledby="examples-title">
-            <h2 id="examples-title">Interactive examples</h2>
-            <div className="cb-work">
-              <nav aria-label="Library examples">
-                {libraries.map((id) => (
-                  <div key={id} className="cb-menu" data-lib={id}>
-                    <h3>
-                      <Icon name={id} size={23} />
-                      {names[id]}
-                    </h3>
-                    {examples[id].map((demo, i) => (
-                      <button
-                        key={demo.label}
-                        aria-pressed={id === lib && i === index}
-                        onClick={() => choose(id, i)}
-                      >
-                        {demo.label}
-                        <Icon name="right" />
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </nav>
-              <div className="cb-lab" data-lib={lib}>
-                <Example key={lib + index} lib={lib} index={index} />
-              </div>
+          <section className="cb-agent-banner" aria-labelledby="agent-title">
+            <AgentArt />
+            <div>
+              <h2 id="agent-title">A pit of success for coding agents.</h2>
+              <p>
+                Shape makes types, transforms and validation explicit in one schema. State exposes
+                typed methods on each field, so agents can update it without tracing handlers across
+                files.
+              </p>
             </div>
+            <a href="#ai">
+              See how it works <Icon name="down" size={18} />
+            </a>
+          </section>
+          <section className="cb-examples" id="examples" aria-labelledby="examples-title">
+            <Example step={step} choose={setStep} />
           </section>
           <section id="ai" className="cb-ai" aria-label="AI-assisted development">
             <AgentGuide />

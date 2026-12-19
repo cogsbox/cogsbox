@@ -1,5 +1,5 @@
 const tokens = /(\/\/.*|"[^"]*"|\b(?:const|return|type|typeof)\b|\b[0-9]+\b|[$\w]+(?=\()|[<>&])/g;
-function highlight(line: string) {
+export function highlight(line: string) {
   return line.split(tokens).map((token, i) => {
     if (i % 2 === 0) return token;
     const Tag =

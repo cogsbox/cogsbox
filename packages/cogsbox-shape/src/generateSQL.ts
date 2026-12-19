@@ -189,12 +189,28 @@ export async function generateSQL(
         continue;
       }
 
-      if (f.type === "reference" && f.to) {
-        const referencedField = f.to();
+      // A resolved reference retains the target's metadata, including its primary key.
+      // Only the type and target column apply to the local foreign key.
+      const referencedField =
+        f.__type === "reference"
+          ? f.getter()
+          : f.config?.sql?.isForeignKey
+            ? f
+            : f.type === "reference" && f.to
+              ? f.to()
+              : undefined;
+      if (referencedField) {
         const targetTableName = referencedField.__parentTableType._tableName;
-        const targetFieldName = referencedField.__meta._key;
+        const targetKey = referencedField.__meta._key;
+        const targetSql = referencedField.__meta._fieldType?.config?.sql;
+        const targetFieldName = targetSql ? columnName(targetKey, targetSql) : targetKey;
+        let type = "INTEGER";
+        if (targetSql?.dialect) {
+          tableDialect = assertDialect(tableDialect, targetSql.dialect, tableName);
+          type = sqlType(targetSql.dialect, targetKey, targetTableName, targetSql);
+        }
 
-        fields.push(`  ${fieldName} INTEGER NOT NULL`);
+        fields.push(`  ${fieldName} ${type} NOT NULL`);
         if (options.includeForeignKeys) {
           foreignKeys.push(
             `  FOREIGN KEY (${fieldName}) REFERENCES ${targetTableName}(${targetFieldName})`,

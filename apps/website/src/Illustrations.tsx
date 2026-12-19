@@ -1,3 +1,79 @@
+export function AgentArt() {
+  return (
+    <svg viewBox="0 0 260 146" width="260" height="146" aria-hidden="true">
+      <defs>
+        <pattern id="cb-agent-hatch" patternUnits="userSpaceOnUse" width="4" height="4">
+          <path d="M-1 1 1-1M0 4 4 0M3 5 5 3" stroke="#211e29" opacity=".65" />
+        </pattern>
+        <pattern id="cb-agent-dots" patternUnits="userSpaceOnUse" width="4" height="4">
+          <circle cx="2" cy="2" r="1" fill="#211e29" />
+        </pattern>
+      </defs>
+      <g
+        stroke="#211e29"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      >
+        <g strokeWidth="1.2">
+          <path
+            d="M10 100 228 29M32 17l185 109M36 87l82 47 124-40"
+            strokeDasharray="4 4"
+            opacity=".55"
+          />
+          <path d="M61 20h10m-5-5v10M219 96h12m-6-6v12M33 108h8m-4-4v8" />
+          <circle cx="243" cy="67" r="2.8" />
+          <circle cx="72" cy="119" r="2.8" />
+        </g>
+        <path d="M79 106l74-21 37 25-75 23Z" stroke="none" fill="url(#cb-agent-dots)" />
+        <g className="cb-bot">
+          <path
+            d="M79 52Q79 43 88 41L142 27Q149 25 155 30L174 43Q179 47 179 56V89Q179 98 171 101L115 117Q107 119 101 114L84 101Q79 97 79 89Z"
+            fill="#fffef9"
+          />
+          <path d="M80 46 104 64 107 117Q104 117 100 113L84 101Q79 97 79 89V52Z" fill="#bc9eff" />
+          <path
+            d="M80 46 104 64 107 117Q104 117 100 113L84 101Q79 97 79 89V52Z"
+            fill="url(#cb-agent-hatch)"
+            stroke="none"
+          />
+          <path
+            d="M112 60 169 44Q179 41 179 54V89Q179 98 171 101L115 117Q103 120 103 109V72Q103 63 112 60Z"
+            fill="#eee9ff"
+          />
+          <g transform="matrix(1 -.28 0 1 111 70)">
+            <rect width="60" height="38" rx="10" fill="#252332" />
+            <path d="M5 15v-4q0-6 6-6h13" stroke="#77728b" strokeWidth="1.4" />
+            <path d="M18 15v8M43 15v8" stroke="#baf9d8" strokeWidth="6.5" />
+            <path d="M27 25q3.5 4 7 0" stroke="#baf9d8" strokeWidth="2.2" />
+          </g>
+          <g transform="matrix(1 .7 0 1 88 78)">
+            <rect x="-10" y="-11" width="16" height="24" rx="6" fill="#ffac67" />
+            <rect x="-14" y="-8" width="14" height="24" rx="6" fill="#ffcd9f" />
+            <path d="M-7 0v8" />
+          </g>
+          <ellipse cx="124" cy="44" rx="10" ry="4" fill="#ad91f3" />
+          <path d="M124 43V20" strokeWidth="3" />
+          <circle cx="124" cy="15" r="7" fill="var(--state)" />
+          <path d="M121 14q0-2 3-2" stroke="white" />
+        </g>
+        <g transform="translate(17 53) skewY(-15)">
+          <rect x="4" y="4" width="41" height="33" rx="5" fill="#a585ff" />
+          <rect width="41" height="33" rx="5" fill="#d9ccff" />
+          <path d="m13 11-6 6 6 5m15-11 6 6-6 5M23 8l-5 17" strokeWidth="2.5" />
+        </g>
+        <g transform="translate(195 34) skewY(-15)">
+          <path d="M5 5h35q5 0 5 6v21q0 6-6 6H20L9 46v-8H5Z" fill="var(--state)" />
+          <path d="M0 6Q0 0 6 0H34Q41 0 41 6V27Q41 33 35 33H16L5 42V33Q0 33 0 27Z" fill="#ffd0a7" />
+          <path d="m12 16 6 6L30 10" strokeWidth="3.5" />
+        </g>
+        <path d="M189 105q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11Z" fill="#fffef9" />
+      </g>
+    </svg>
+  );
+}
+
 export function ShapeArt() {
   return (
     <svg width="280" height="226" viewBox="30 -3 280 226" aria-hidden="true">
@@ -286,7 +362,11 @@ export function ComparisonMark({ kind }: { kind: "cross" | "tick" }) {
   );
 }
 
-export function RuleArt({ kind }: { kind: "selection" | "roundtrip" | "lookup" }) {
+export function RuleArt({
+  kind,
+}: {
+  kind: "selection" | "relations" | "lookup" | "reactivity" | "views" | "plugin";
+}) {
   return (
     <svg
       className="cb-rule-art"
@@ -302,6 +382,32 @@ export function RuleArt({ kind }: { kind: "selection" | "roundtrip" | "lookup" }
     >
       <path d="M12 49h7m-3.5-3.5v7M129 23h6m-3-3v6M119 75h6m-3-3v6" strokeWidth="1.1" />
       <ellipse cx="74" cy="81" rx="41" ry="4.5" fill="#ded9ea" stroke="none" />
+      {kind === "reactivity" && (
+        <g transform="rotate(-5 74 46)">
+          <rect x="27" y="15" width="94" height="62" rx="5" fill="#ed8841" />
+          <rect x="27" y="11" width="94" height="62" rx="5" fill="#fffef9" />
+          <path d="M27 24h94M35 18h.1m5 0h.1m5 0h.1M38 61h42" />
+          <rect x="23" y="31" width="81" height="22" rx="4" fill="#ffcfaa" />
+          <path d="M34 42h14l6-6 7 12 7-12 6 6h16" />
+          <path d="M110 27 87 53h13l-6 21 27-31h-14Z" fill="#c8b5ff" />
+        </g>
+      )}
+      {kind === "views" && (
+        <>
+          <g transform="rotate(-8 55 42)">
+            <rect x="27" y="10" width="55" height="62" rx="5" fill="#ffad6d" />
+            <path d="M27 24h55M35 17h.1m5 0h.1m5 0h.1M37 34h34M37 61h29" />
+            <rect x="33" y="41" width="43" height="13" rx="3" fill="#fffef9" />
+            <path d="M39 47.5h19m7 0h5" />
+          </g>
+          <g transform="rotate(7 97 52)">
+            <rect x="71" y="25" width="54" height="54" rx="5" fill="#c8b5ff" />
+            <path d="M71 39h54M79 32h.1m5 0h.1m5 0h.1M81 68h29" />
+            <rect x="77" y="46" width="42" height="13" rx="3" fill="#fffef9" />
+            <path d="M83 52.5h19m7 0h5" />
+          </g>
+        </>
+      )}
       {kind === "lookup" && (
         <>
           <g transform="rotate(-9 64 47)">
@@ -321,32 +427,35 @@ export function RuleArt({ kind }: { kind: "selection" | "roundtrip" | "lookup" }
           </g>
         </>
       )}
-      {kind === "roundtrip" && (
+      {kind === "relations" && (
         <>
-          <path
-            d="M46 24Q72-3 101 23m-2-10 2 10-10-1M103 69Q76 96 46 70m10 1-10-1 2 10"
-            strokeWidth="2.3"
-          />
-          <rect x="25" y="33" width="36" height="32" rx="5" fill="#9471e5" />
-          <rect x="25" y="29" width="36" height="32" rx="5" fill="#d9ccff" />
-          <rect x="72" y="33" width="55" height="32" rx="5" fill="#ed8841" />
-          <rect x="72" y="29" width="55" height="32" rx="5" fill="#ffcfaa" />
-          <g
-            fill="#211e29"
-            stroke="none"
-            fontFamily="var(--mono)"
-            fontSize="17"
-            fontWeight="700"
-            textAnchor="middle"
-          >
-            <text x="43" y="51">
-              1
-            </text>
-            <text x="99.5" y="51">
-              true
-            </text>
-          </g>
+          <path d="M74 31v13H44v13m30-13h30v13" strokeWidth="2.5" />
+          {[
+            [74, 21],
+            [44, 65],
+            [104, 65],
+          ].map(([x, y]) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <rect x="-21" y="-10" width="42" height="25" rx="4" fill="#9471e5" />
+              <rect
+                x="-21"
+                y="-13"
+                width="42"
+                height="25"
+                rx="4"
+                fill={x === 74 ? "#ffbd87" : "#d9ccff"}
+              />
+              <path d="M-13-4h26m-26 8h15" />
+            </g>
+          ))}
         </>
+      )}
+      {kind === "plugin" && (
+        <g transform="rotate(-10 74 46)">
+          <path d="M24 25h39v17a10 10 0 1 1 0 15v17H24Z" fill="#c8b5ff" />
+          <path d="M77 24h14a10 10 0 1 1 16 0h14v50H77V61a14 14 0 0 0 0-24Z" fill="#ffad6d" />
+          <path d="m37 43-7 7 7 7m12-14 7 7-7 7m51-16v16m-8-8h16" strokeWidth="2.5" />
+        </g>
       )}
       {kind === "selection" && (
         <g transform="rotate(-5 74 46)">

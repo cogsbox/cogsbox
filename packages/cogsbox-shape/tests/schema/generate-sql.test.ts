@@ -3,7 +3,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import { generateSQL } from '../../src/generateSQL.js';
-import { s, schema } from '../../src/schema.js';
+import { createSchemaBox, s, schema } from '../../src/schema.js';
 
 async function withOutputFile<T>(fn: (path: string) => Promise<T>) {
   const dir = await mkdtemp(join(tmpdir(), 'cogsbox-shape-sql-'));
@@ -15,6 +15,28 @@ async function withOutputFile<T>(fn: (path: string) => Promise<T>) {
 }
 
 describe('generateSQL dialect columns', () => {
+  it('keeps references as foreign keys before and after schema box resolution', async () => {
+    const teams = schema({
+      _tableName: 'teams',
+      id: s.sqlite({ type: 'text', pk: true }),
+    });
+    const members = schema({
+      _tableName: 'members',
+      id: s.sqlite({ type: 'int', pk: true }),
+      teamId: s.reference(() => teams.id),
+    });
+    const schemas = { teams, members };
+    const raw = await withOutputFile((path) => generateSQL(schemas, path));
+    expect(raw).toContain('teamId TEXT NOT NULL');
+    expect(raw).toContain('FOREIGN KEY (teamId) REFERENCES teams(id)');
+    createSchemaBox(schemas, {});
+    expect(await withOutputFile((path) => generateSQL(schemas, path))).toEqual(raw);
+    const noKeys = await withOutputFile((path) =>
+      generateSQL(schemas, path, { includeForeignKeys: false }),
+    );
+    expect(noKeys).toContain('teamId TEXT NOT NULL');
+    expect(noKeys).not.toContain('FOREIGN KEY');
+  });
   it('generates SQLite enum columns as text with a check constraint', async () => {
     const posts = schema({
       _tableName: 'posts',

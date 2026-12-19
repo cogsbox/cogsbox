@@ -3,6 +3,15 @@ import { connect } from 'cogsbox-shape/db';
 import { it, seedUsers } from '../fixtures/database';
 import { box, factoryViewBox } from '../fixtures/schemas';
 describe('SQLite queries', () => {
+  it('finds a child by its own key when the parent has a different ID', async ({ db }) => {
+    await db.insertInto('view_factories').values({ id: 1, name: 'Studio', isActive: 1 }).execute();
+    await db.insertInto('view_boxes').values({ id: 7, factoryId: 1, label: 'Sketch' }).execute();
+    const tables = connect(factoryViewBox, db);
+    await expect(tables.boxes.findById(7)).resolves.toMatchObject({ id: 7, factoryId: 1 });
+    const view = tables.boxes.createView({ variant: true });
+    await expect(view.findById(7)).resolves.toMatchObject({ id: 7, factoryId: 1 });
+  });
+
   it('findById returns null for non-existent record', async ({ db }) => {
     const b = connect(box, db);
     const user = await b.users.findById(99999);

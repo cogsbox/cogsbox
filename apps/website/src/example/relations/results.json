@@ -1,0 +1,210 @@
+{
+  "Many": {
+    "id": 1,
+    "name": "Studio",
+    "members": [
+      {
+        "id": 2,
+        "teamId": 1,
+        "name": "Sam"
+      },
+      {
+        "id": 3,
+        "teamId": 1,
+        "name": "Ava"
+      }
+    ]
+  },
+  "One": [
+    {
+      "id": 2,
+      "teamId": 1,
+      "name": "Sam",
+      "team": {
+        "id": 1,
+        "name": "Studio"
+      }
+    },
+    {
+      "id": 3,
+      "teamId": 1,
+      "name": "Ava",
+      "team": {
+        "id": 1,
+        "name": "Studio"
+      }
+    },
+    {
+      "id": 4,
+      "teamId": 2,
+      "name": "Kit",
+      "team": {
+        "id": 2,
+        "name": "Sales"
+      }
+    }
+  ],
+  "Nested": {
+    "id": 1,
+    "name": "Studio",
+    "members": [
+      {
+        "id": 2,
+        "teamId": 1,
+        "name": "Sam",
+        "tasks": [
+          {
+            "id": 10,
+            "memberId": 2,
+            "title": "Sketch"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "teamId": 1,
+        "name": "Ava",
+        "tasks": [
+          {
+            "id": 11,
+            "memberId": 3,
+            "title": "Review"
+          }
+        ]
+      }
+    ]
+  },
+  "Views": {
+    "roster": {
+      "id": 1,
+      "name": "Studio",
+      "members": [
+        {
+          "id": 2,
+          "teamId": 1,
+          "name": "Sam"
+        },
+        {
+          "id": 3,
+          "teamId": 1,
+          "name": "Ava"
+        }
+      ]
+    },
+    "board": {
+      "id": 1,
+      "name": "Studio",
+      "members": [
+        {
+          "id": 2,
+          "teamId": 1,
+          "name": "Sam",
+          "tasks": [
+            {
+              "id": 10,
+              "memberId": 2,
+              "title": "Sketch"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "teamId": 1,
+          "name": "Ava",
+          "tasks": [
+            {
+              "id": 11,
+              "memberId": 3,
+              "title": "Review"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "Defaults": {
+    "id": 0,
+    "name": "",
+    "members": [
+      {
+        "id": 0,
+        "teamId": 0,
+        "name": "",
+        "tasks": [
+          {
+            "id": 0,
+            "memberId": 0,
+            "title": ""
+          }
+        ]
+      },
+      {
+        "id": 0,
+        "teamId": 0,
+        "name": "",
+        "tasks": [
+          {
+            "id": 0,
+            "memberId": 0,
+            "title": ""
+          }
+        ]
+      }
+    ]
+  },
+  "Profile": {
+    "id": 2,
+    "teamId": 1,
+    "name": "Sam",
+    "profile": {
+      "memberId": 2,
+      "role": "Designer"
+    }
+  },
+  "Junction": [
+    {
+      "id": 10,
+      "memberId": 2,
+      "title": "Sketch",
+      "links": [
+        {
+          "taskId": 10,
+          "tagId": 5,
+          "tag": {
+            "id": 5,
+            "name": "Design"
+          }
+        },
+        {
+          "taskId": 10,
+          "tagId": 6,
+          "tag": {
+            "id": 6,
+            "name": "Priority"
+          }
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "memberId": 3,
+      "title": "Review",
+      "links": [
+        {
+          "taskId": 11,
+          "tagId": 6,
+          "tag": {
+            "id": 6,
+            "name": "Priority"
+          }
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "memberId": 4,
+      "title": "Follow up",
+      "links": []
+    }
+  ]
+}

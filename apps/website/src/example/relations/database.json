@@ -1,0 +1,108 @@
+{
+  "rows": {
+    "sql": "CREATE TABLE teams (\n  id INTEGER PRIMARY KEY,\n  name TEXT NOT NULL\n);\n\nCREATE TABLE members (\n  id INTEGER PRIMARY KEY,\n  teamId INTEGER NOT NULL,\n  name TEXT NOT NULL,\n  FOREIGN KEY (teamId) REFERENCES teams(id)\n);",
+    "tables": {
+      "teams": [
+        {
+          "id": 1,
+          "name": "Studio"
+        },
+        {
+          "id": 2,
+          "name": "Sales"
+        }
+      ],
+      "members": [
+        {
+          "id": 2,
+          "teamId": 1,
+          "name": "Sam"
+        },
+        {
+          "id": 3,
+          "teamId": 1,
+          "name": "Ava"
+        },
+        {
+          "id": 4,
+          "teamId": 2,
+          "name": "Kit"
+        }
+      ]
+    },
+    "inserts": "INSERT INTO teams VALUES (1, 'Studio'), (2, 'Sales');\nINSERT INTO members VALUES\n  (2, 1, 'Sam'),\n  (3, 1, 'Ava'),\n  (4, 2, 'Kit');"
+  },
+  "tasks": {
+    "sql": "CREATE TABLE tasks (\n  id INTEGER PRIMARY KEY,\n  memberId INTEGER NOT NULL,\n  title TEXT NOT NULL,\n  FOREIGN KEY (memberId) REFERENCES members(id)\n);",
+    "tables": {
+      "tasks": [
+        {
+          "id": 10,
+          "memberId": 2,
+          "title": "Sketch"
+        },
+        {
+          "id": 11,
+          "memberId": 3,
+          "title": "Review"
+        },
+        {
+          "id": 12,
+          "memberId": 4,
+          "title": "Follow up"
+        }
+      ]
+    },
+    "inserts": "INSERT INTO tasks VALUES\n  (10, 2, 'Sketch'),\n  (11, 3, 'Review'),\n  (12, 4, 'Follow up');"
+  },
+  "profiles": {
+    "sql": "CREATE TABLE profiles (\n  memberId INTEGER PRIMARY KEY,\n  role TEXT NOT NULL\n);",
+    "tables": {
+      "profiles": [
+        {
+          "memberId": 2,
+          "role": "Designer"
+        },
+        {
+          "memberId": 3,
+          "role": "Editor"
+        },
+        {
+          "memberId": 4,
+          "role": "Rep"
+        }
+      ]
+    },
+    "inserts": "INSERT INTO profiles VALUES (2, 'Designer'), (3, 'Editor'), (4, 'Rep');"
+  },
+  "tags": {
+    "sql": "CREATE TABLE tags (\n  id INTEGER PRIMARY KEY,\n  name TEXT NOT NULL\n);\n\nCREATE TABLE task_tags (\n  taskId INTEGER NOT NULL,\n  tagId INTEGER NOT NULL,\n  FOREIGN KEY (taskId) REFERENCES tasks(id),\n  FOREIGN KEY (tagId) REFERENCES tags(id)\n);",
+    "tables": {
+      "tags": [
+        {
+          "id": 5,
+          "name": "Design"
+        },
+        {
+          "id": 6,
+          "name": "Priority"
+        }
+      ],
+      "task_tags": [
+        {
+          "taskId": 10,
+          "tagId": 5
+        },
+        {
+          "taskId": 10,
+          "tagId": 6
+        },
+        {
+          "taskId": 11,
+          "tagId": 6
+        }
+      ]
+    },
+    "inserts": "INSERT INTO tags VALUES (5, 'Design'), (6, 'Priority');\nINSERT INTO task_tags VALUES (10, 5), (10, 6), (11, 6);"
+  }
+}

@@ -1,36 +1,147 @@
 import { useState } from "react";
-import { examples, libraries, names, type Library } from "./catalog";
+import { PluginRunner } from "cogsbox-state";
+import { groups, steps, libraries, names, type Library } from "./catalog";
 import { Icon } from "./Icons";
-import { Code } from "./Code";
-import { Transforms, Email, Inference, type Column } from "./ShapeExamples";
-import { Nested, Form, Products } from "./StateExamples";
+import { CodeTabs } from "./CodeTabs";
+import { ExampleNote } from "./ExampleNote";
+import { WalkthroughCode } from "./WalkthroughCode";
+import { SqlCode } from "./SqlCode";
+import { DirectoryDemo } from "./DirectoryDemo";
+import { FeatureDemo } from "./FeatureDemo";
+import { clientFiles, generated, schemaAt } from "./walkthrough";
+import { client, row } from "./example/conversions";
 
-export function Example({ lib, index }: { lib: Library; index: number }) {
-  const [column, select] = useState<Column>("int");
-  const [ascending, setAscending] = useState(true);
-  const demo = examples[lib][index];
-  if (!demo) throw new Error("Unknown example for " + lib);
-  const source = demo.code
-    .replace('"int"', '"' + column + '"')
-    .replace("a.price - b.price", ascending ? "a.price - b.price" : "b.price - a.price");
-  const views = {
-    shape: [<Transforms />, <Email />, <Inference column={column} select={select} />],
-    state: [
-      <Nested />,
-      <Form />,
-      <Products ascending={ascending} reverse={() => setAscending(!ascending)} />,
-    ],
-  };
+function ShapeDiagram({ step }: { step: number }) {
+  const schema = schemaAt(step);
+  const {
+    types: [clientType, databaseType],
+    sql,
+    defaults,
+  } = generated(step);
+  const changed = step === 2 ? /active.*(boolean|false)/ : undefined;
   return (
-    <div className="cb-ex">
-      <div className="cb-live">
-        <header className="cb-title">
-          <h3>{demo.title}</h3>
-          <p className="cb-note">{demo.note}</p>
-        </header>
-        <div className="cb-result">{views[lib][index]}</div>
+    <div className="cb-diagram" data-lib="shape">
+      <section className="cb-code cb-definition" aria-label="Contact schema">
+        <h3>
+          <Icon name="shape" size={20} />
+          Schema <small>schema.ts</small>
+        </h3>
+        <WalkthroughCode file="schema.ts" source={schema.source} match={schema.match} />
+      </section>
+      <div className="cb-outputs">
+        <section>
+          <h3>
+            <b>TS</b>Inferred types
+          </h3>
+          <div className="cb-types">
+            <WalkthroughCode file="Client type" source={clientType!} match={changed} />
+            <WalkthroughCode file="Database type" source={databaseType!} />
+          </div>
+        </section>
+        <section>
+          <h3>
+            <Icon name="database" size={17} />
+            Generated SQL
+          </h3>
+          <SqlCode file="SQLite" source={sql} />
+        </section>
+        <section>
+          <h3>
+            <Icon name="code" size={17} />
+            Client defaults
+          </h3>
+          <WalkthroughCode file="Defaults" source={defaults} match={changed} />
+        </section>
       </div>
-      <Code file={demo.file} source={source} />
+    </div>
+  );
+}
+
+function TransformResults() {
+  return (
+    <section className="cb-conversions" aria-label="Active field conversions">
+      <div>
+        <b>Read</b>
+        <code>1</code>
+        <Icon name="right" />
+        <code>toClient</code>
+        <Icon name="right" />
+        <strong>{String(client.active)}</strong>
+      </div>
+      <div>
+        <b>Write</b>
+        <code>false</code>
+        <Icon name="right" />
+        <code>toDb</code>
+        <Icon name="right" />
+        <strong>{row.active}</strong>
+      </div>
+    </section>
+  );
+}
+
+function StateExample({ step }: { step: number }) {
+  return (
+    <div className="cb-state-example">
+      <CodeTabs key={step} files={clientFiles(step)} initial={step === 7 ? 1 : undefined} />
+      <section className="cb-live" aria-label="Live example">
+        <h3>
+          <Icon name="client" size={20} />
+          Live example
+        </h3>
+        {step < 7 ? (
+          <DirectoryDemo step={step} />
+        ) : (
+          <PluginRunner>
+            <FeatureDemo step={step} key={step} />
+          </PluginRunner>
+        )}
+      </section>
+    </div>
+  );
+}
+
+type FeatureProps = { step: number; choose: (step: number) => void };
+
+export function Example({ step, choose }: FeatureProps) {
+  const current = steps[step - 1]!;
+  return (
+    <div className="cb-builder" data-lib={step >= 3 ? "state" : "shape"}>
+      <h2 id="examples-title">Explore Shape and State</h2>
+      <div className="cb-work">
+        <nav id="contact-steps" aria-label="Contact walkthrough">
+          {groups.map(({ id, title: groupTitle }) => (
+            <div key={id} className="cb-menu" data-lib={id}>
+              <h3>
+                <Icon name={id === "both" ? "shape" : id} size={22} />
+                {groupTitle}
+              </h3>
+              {steps.map(
+                ({ title, group }, i) =>
+                  group === id && (
+                    <button
+                      key={title}
+                      onClick={() => choose(i + 1)}
+                      aria-current={step === i + 1 ? "step" : undefined}
+                    >
+                      <span aria-hidden="true">0{i + 1}</span>
+                      {title}
+                      <Icon name="right" />
+                    </button>
+                  ),
+              )}
+            </div>
+          ))}
+        </nav>
+        <div className="cb-lab">
+          <header className="cb-instruction" aria-live="polite">
+            <h3>{current.heading}</h3>
+            <ExampleNote>{current.note}</ExampleNote>
+          </header>
+          {step < 3 ? <ShapeDiagram step={step} /> : <StateExample step={step} />}
+          {step === 2 && <TransformResults />}
+        </div>
+      </div>
     </div>
   );
 }

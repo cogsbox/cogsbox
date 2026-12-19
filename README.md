@@ -1,56 +1,69 @@
 # Cogsbox
 
-The website, playground, Shape and State share one pnpm workspace. The libraries keep separate npm names and public entry points.
+Define a field once and use it in your SQL table, TypeScript types and React form. **Shape** describes how the data is stored and validated. **State** lets React components read and edit individual fields. Use them together or install either library on its own.
 
-## Getting started
+[Website](https://cogsbox.com/) · [Interactive examples](https://cogsbox.com/examples) · [Contributing](CONTRIBUTING.md)
 
-Use Node 24.24.0 and pnpm 12.30.1. The root manifest pins the workspace runtime and package manager. Run these commands from this directory.
+| Library | What you can do | Install |
+| --- | --- | --- |
+| [Shape](packages/cogsbox-shape) | Define columns, infer TypeScript types, validate with Zod and convert between database rows and client values. | `npm install cogsbox-shape zod@4` |
+| [State](packages/cogsbox-state) | Bind React inputs to typed fields, edit nested lists and subscribe to the values a component reads. | `npm install cogsbox-state zod@4` |
+
+> [!IMPORTANT]
+> Both libraries are experimental. APIs can change between releases. Use them for testing and prototyping.
+
+## Try it with a checkbox
+
+A contact's `active` flag is a boolean in React and an integer in SQLite. Shape defines the conversion once. State lets the checkbox work directly with the boolean.
+
+In a React 18 or 19 TypeScript project, install both libraries.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm dev
+npm install cogsbox-shape cogsbox-state zod@4
 ```
 
-Open [the website](http://localhost:3010). For the SQLite example, run `pnpm playground` and open [the playground](http://127.0.0.1:5173). Its API listens on port 5174. Restarting it clears its database.
+Save this as `ContactStatus.tsx` and render `<ContactStatus />` in your app.
 
-The apps and Vitest resolve library source through `tsconfig.source.json`. Local edits don't require a separate build. Only the release builds and installed-package checks need library `dist` folders. Keep shared dependency versions in `pnpm-workspace.yaml`.
+```tsx
+import { createSchemaBox, s, schema } from 'cogsbox-shape';
+import { createShapePlugin } from 'cogsbox-shape/state';
+import { createCogsState } from 'cogsbox-state';
+import { z } from 'zod';
 
-## Running checks
+const contact = schema({
+  _tableName: 'contacts',
+  active: s.sqlite({ type: 'int' })
+    .client(() => z.boolean())
+    .transform({
+      toClient: (value) => value === 1,
+      toDb: (checked) => (checked ? 1 : 0),
+    }),
+});
 
-Use **`pnpm check`** before sharing changes. It runs lint, TypeScript, Vitest, package builds and isolated installs, app builds and Playwright. The install checks can require registry access. Browser tests use Playwright Chromium if installed and otherwise try Chrome. Run `pnpm exec playwright install chromium` to install the bundled browser. Set `PLAYWRIGHT_CHANNEL` to select a different installed browser channel.
+const box = createSchemaBox({ contact }, {});
+const { useCogsState } = createCogsState({}, { plugins: [createShapePlugin(box)] });
 
-| Command | What it covers |
-| --- | --- |
-| `pnpm test` | All runtime suites in the workspace |
-| `pnpm test --project database` | One Vitest project. Choose `shape`, `database`, `integration`, `state` or `playground` |
-| `pnpm test:watch` | Rerun affected tests while editing |
-| `pnpm test:shuffle --sequence.seed=214` | Repeatable randomized order for finding shared state |
-| `pnpm test:types` | Compile type assertions, fixtures and the runtime suites |
-| `pnpm typecheck` | Check both apps, both libraries and the tests |
-| `pnpm test:packages` | Build and pack both libraries, install the tarballs in temporary projects and exercise public imports, declarations, SQLite, CLI and server rendering |
-| `pnpm test:e2e` | Interact with the homepage at desktop and mobile widths on port 4311 |
-| `pnpm build` | Build the two libraries and both apps |
-| `pnpm lint` / `pnpm format` | Check with Oxlint or format with Oxfmt |
+export function ContactStatus() {
+  const contact = useCogsState('contact');
+  const active = contact.active.$get();
+  const row = box.contact.transforms.toDb(contact.$get());
 
-## Where a test belongs
+  return (
+    <label>
+      <input type="checkbox" checked={active} onChange={() => contact.active.$toggle()} />
+      Active · React {String(active)} · SQLite {row.active}
+    </label>
+  );
+}
+```
 
-- Put runtime cases in the owning package's `tests/<feature>/*.test.ts` or `*.test.tsx`. Shared builders live in `tests/fixtures`. Use the SQLite fixture for an independent in-memory database. Create new state per test and reset the plugin registry when testing registered plugins.
-- Put compile-only cases in `tests/types/*.types.ts` or `*.types.tsx`. Use `expectTypeOf` or an explained `@ts-expect-error`. Runtime assertions belong in a runtime suite.
-- Test the playground's HTTP handlers in [apps/playground/tests](apps/playground/tests). Browser journeys live in [tests/e2e](tests/e2e). Wait for UI changes using observable assertions and use fake timers to check a specific delay.
-- Test installed artifacts in [tests/consumer](tests/consumer). These projects deliberately run outside the workspace so imports cannot resolve through source aliases. The matrix covers State on React 18 with Zod 3, both packages on React 19 with Zod 4, and the optional State adapter with tRPC 11.
+Check the box to see **React true · SQLite 1**. Uncheck it to see **React false · SQLite 0**. The example previews the row in memory. Your app decides when to write it to the database.
 
-## Packages
+## Explore further
 
-- [Shape](packages/cogsbox-shape) includes schema definitions, database adapters in `src/db` and the State integration in `src/state`. Use `cogsbox-shape/db`, `cogsbox-shape/db/sqlite`, `cogsbox-shape/db/cloudflare-d1` and `cogsbox-shape/state`. Shape requires Zod 4.
-- [State](packages/cogsbox-state) supports React 18 and 19. Import tRPC links from `cogsbox-state/trpc` and install the optional tRPC client and server peers only for that integration.
-- [Website](apps/website) contains the interactive examples. [Playground](apps/playground) runs a local Hono API and SQLite.
+- [Query SQLite or Cloudflare D1](packages/cogsbox-shape/docs/database.md) with typed inserts, updates and related records.
+- [Build a React form](packages/cogsbox-shape/docs/state.md) with defaults and validation from Shape, then connect your own load and save handlers.
+- [Extend State with plugins](packages/cogsbox-state/PLUGINS.md) to add methods to fields and collections.
+- [Run the SQLite playground](apps/playground) to try inserts, partial updates and server-side validation against an in-memory database.
 
-## Import baseline
-
-| Original local repository | Local commit |
-| --- | --- |
-| cogsbox | `c94228b` |
-| cogsbox-shape | `29b0a59` |
-| cogsbox-state | `dde6160` |
-
-The workspace excludes legacy examples, archived artwork and generated builds. Sync remains separate. The original repositories retain their histories. Deployment and npm publishing have not been switched over.
+For the latest examples, [run the website locally](CONTRIBUTING.md#run-the-examples-locally).

@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev --port 3010",
-    "build": "vite build",
+    "generate:relations": "pnpm --filter cogsbox-shape exec tsx --tsconfig ../../tsconfig.source.json ../../apps/website/generate-relations.mts",
+    "dev": "pnpm run generate:relations && vite dev --port 3010",
+    "build": "pnpm run generate:relations && vite build",
     "preview": "vite preview",
     "deploy": "pnpm build && wrangler deploy"
   },
