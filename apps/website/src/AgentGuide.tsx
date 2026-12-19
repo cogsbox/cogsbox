@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { z } from "zod";
 import { createCogsState } from "cogsbox-state";
 import { Icon, Loupe } from "./Icons";
-import { ComparisonMark, RuleArt, Tote } from "./Illustrations";
+import { ComparisonMark, RuleArt } from "./Illustrations";
 import { Code } from "./Code";
 import { names, libraries, examples, type Library } from "./catalog";
 
@@ -23,8 +24,8 @@ export function AgentGuide() {
               boolean, but SQLite stores an integer. Which number should it save?
             </p>
             <p aria-hidden={shape}>
-              Ask a coding agent to add quantity controls to a cart. A tote costs $25 and shipping
-              is free at $75. What happens when you add a third bag?
+              Ask a coding agent to add a profile bio. Give it a 60-character limit, show a live
+              count and flag anything over the limit.
             </p>
           </div>
         </div>
@@ -43,9 +44,7 @@ export function AgentGuide() {
             ))}
           </div>
           <span className="cb-guidehint">
-            {shape
-              ? "Select a file to highlight its rule."
-              : "Try changing the quantity in either bag."}
+            {shape ? "Select a file to highlight its rule." : "Try editing the bio below."}
           </span>
         </div>
         <div className="cb-guide-panels">
@@ -53,7 +52,7 @@ export function AgentGuide() {
             <FieldRules />
           </div>
           <div className="cb-explainer" inert={shape}>
-            <CartComparison />
+            <AgentDecisions />
           </div>
         </div>
       </div>
@@ -180,229 +179,145 @@ function FieldRules() {
   );
 }
 
-const previousQuantity = 2;
-const price = 25;
-const freeShippingAt = 75;
-const shippingGap = (subtotal: number) => Math.max(0, freeShippingAt - subtotal);
+const bioLimit = 60;
+const { useCogsState } = createCogsState(
+  { profile: { bio: "Designer, cyclist and collector of old film cameras." } },
+  {
+    validation: {
+      zodSchemaV4: z.object({
+        bio: z.string().max(bioLimit, `Keep your bio to ${bioLimit} characters or fewer.`),
+      }),
+      onChange: "error",
+    },
+  },
+);
 
-// The customer just added a third tote. The local summary and banner still have values for two.
-const { useCogsState } = createCogsState({ cart: { quantity: 3 } });
+const decisions = [
+  ["Input", "Where does the draft live?", "Who handles edits?"],
+  ["Validation", "When does it run?", "Where do errors go?"],
+  ["Counter", "Store the count?", "When does it update?"],
+] as const;
 
-function CartItem({ quantity, adjust }: { quantity: number; adjust: (change: number) => void }) {
+function DecisionTree() {
   return (
-    <div className="cb-bag-item">
-      <Tote />
-      <div>
-        <b>Canvas tote</b>
-        <span>${price} each</span>
-      </div>
-      <div className="cb-bag-stepper">
-        <button aria-label="Remove one tote" disabled={quantity <= 1} onClick={() => adjust(-1)}>
-          −
-        </button>
-        <output aria-label="Tote quantity">{quantity}</output>
-        <button aria-label="Add one tote" onClick={() => adjust(1)}>
-          +
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function Summary({ subtotal }: { subtotal: number }) {
-  return (
-    <div className="cb-bag-total" aria-live="polite">
-      Subtotal <b>${subtotal}</b>
-    </div>
-  );
-}
-
-function Shipping({ gap }: { gap: number }) {
-  return (
-    <div className="cb-bag-shipping" aria-live="polite">
-      <span>{gap ? "$" + gap + " to free shipping" : "Free shipping"}</span>
-      <div aria-hidden="true">
-        <i style={{ width: (1 - gap / freeShippingAt) * 100 + "%" }} />
+    <div className="cb-decisions">
+      <div className="cb-forks">
+        <code>bio</code>
+        <svg aria-hidden="true" viewBox="0 0 80 300" preserveAspectRatio="none">
+          <path d="M0 150H80 M0 150C56 150 24 50 80 50 M0 150C56 150 24 250 80 250" />
+        </svg>
+        {decisions.map(([label, first, second]) => (
+          <div key={label} className="cb-fork">
+            <b>{label}</b>
+            <svg aria-hidden="true" viewBox="0 0 80 100" preserveAspectRatio="none">
+              <path d="M0 50C40 50 40 25 80 25 M0 50C40 50 40 75 80 75" />
+            </svg>
+            <span>{first}</span>
+            <span>{second}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-function LocalSummary() {
-  const [subtotal] = useState(previousQuantity * price);
-  return <Summary subtotal={subtotal} />;
-}
-
-function LocalShipping() {
-  const [gap] = useState(shippingGap(previousQuantity * price));
-  return <Shipping gap={gap} />;
-}
-
-function SharedSummary() {
-  const { quantity } = useCogsState("cart");
-  return <Summary subtotal={quantity.$get() * price} />;
-}
-
-function SharedShipping() {
-  const { quantity } = useCogsState("cart");
-  return <Shipping gap={shippingGap(quantity.$get() * price)} />;
-}
-
-function CartSource({ shared, count }: { shared: boolean; count: number }) {
-  return (
-    <>
-      <svg
-        className="cb-bag-lines"
-        viewBox="0 0 100 160"
-        preserveAspectRatio="none"
-        aria-hidden="true"
+function BioExample() {
+  const { bio } = useCogsState("profile");
+  const remaining = bio.$derive((value) => bioLimit - value.$get().length);
+  return bio.$formElement(
+    (field) => (
+      <div
+        className="cb-bio"
+        data-level={field.hasErrors ? "error" : remaining <= 10 ? "warning" : "normal"}
       >
-        <path
-          d={
-            shared
-              ? "M0 35 C55 35 45 90 100 90 M0 90H100 M0 135 C55 135 45 90 100 90"
-              : "M0 35H100 M0 90H100 M0 135H100"
-          }
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      {shared ? (
-        <div className="cb-bag-store">
-          <b>cart.quantity</b>
-          <code>quantity.$get()</code>
-          <output aria-label="Shared quantity">{count}</output>
+        <div className="cb-bio-title">
+          <label htmlFor="agent-bio">Profile bio</label>
+          <output htmlFor="agent-bio">
+            {Math.abs(remaining)} {remaining < 0 ? "over" : "left"}
+          </output>
         </div>
-      ) : (
-        <>
-          <div className="cb-bag-file">
-            <b>CartItem.tsx</b>
-            <code>
-              useState(
-              <wbr />
-              item.qty)
-            </code>
-          </div>
-          <div className="cb-bag-file">
-            <b>Summary.tsx</b>
-            <code>
-              useState(
-              <wbr />
-              qty * 25)
-            </code>
-          </div>
-          <div className="cb-bag-file">
-            <b>Shipping.tsx</b>
-            <code>
-              useState(
-              <wbr />
-              75 - subtotal)
-            </code>
-          </div>
-        </>
-      )}
-    </>
+        <textarea
+          {...field.$inputProps}
+          id="agent-bio"
+          rows={2}
+          aria-describedby="bio-feedback"
+          aria-invalid={field.hasErrors}
+        />
+        <div id="bio-feedback" role="status">
+          {field.message ||
+            (remaining === 0
+              ? "Character limit reached."
+              : remaining <= 10
+                ? "Almost at the limit."
+                : `Up to ${bioLimit} characters.`)}
+        </div>
+      </div>
+    ),
+    { debounceTime: 0 },
   );
 }
 
-function CartComparison() {
-  const { quantity } = useCogsState("cart");
-  const [localQuantity, setLocalQuantity] = useState(3);
-  const current = quantity.$get();
-
-  // Apply the same click to both carts to compare how the other components respond.
-  function adjust(change: number) {
-    setLocalQuantity((value) => value + change);
-    quantity.$update((value) => value + change);
-  }
-
+function AgentDecisions() {
   return (
     <>
       <div className="cb-twocol">
-        {[false, true].map((shared) => {
-          const count = shared ? current : localQuantity;
-          return (
-            <section
-              className={shared ? "cb-one" : "cb-four"}
-              key={String(shared)}
-              aria-label={shared ? "Shared state" : "Separate copies"}
-            >
-              <div className="cb-rule-head">
-                <ComparisonMark kind={shared ? "tick" : "cross"} />
-                <h3>{shared ? "One shared cart" : "State scattered across files"}</h3>
-                {shared ? (
-                  <p>
-                    <strong>All three components read the same quantity.</strong> The agent can
-                    calculate the subtotal and shipping without storing either value.
-                  </p>
-                ) : (
-                  <p>
-                    <strong>Each component stores its own value.</strong> The agent wired up the
-                    quantity control, but the subtotal and shipping still reflect the original two
-                    bags.
-                  </p>
-                )}
-              </div>
-              <div className="cb-shop">
-                <div className="cb-bag-diagram">
-                  <div className="cb-bag" data-stale={!shared && count !== previousQuantity}>
-                    <div className="cb-bag-title">
-                      <svg
-                        width="16"
-                        height="17"
-                        aria-hidden="true"
-                        viewBox="0 0 20 21"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.7"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M3 6h14l1 13H2L3 6Z M7 9V5a3 3 0 0 1 6 0v4" />
-                      </svg>
-                      Your bag
-                    </div>
-                    <CartItem quantity={count} adjust={adjust} />
-                    {shared ? <SharedSummary /> : <LocalSummary />}
-                    {shared ? <SharedShipping /> : <LocalShipping />}
-                  </div>
-                  <CartSource shared={shared} count={count} />
-                </div>
-              </div>
-            </section>
-          );
-        })}
+        <div className="cb-four">
+          <div className="cb-rule-head">
+            <ComparisonMark kind="cross" />
+            <h3>One field, many decisions</h3>
+            <p>
+              Without a pattern to follow, an agent can add a draft, an error store and a separate
+              counter. Every edit has to keep all three in sync.
+            </p>
+          </div>
+          <DecisionTree />
+        </div>
+        <div className="cb-one">
+          <div className="cb-rule-head">
+            <ComparisonMark kind="tick" />
+            <h3>A pit of success for AI agents</h3>
+            <p>
+              State gives the agent a starting point for all three tasks. The same field provides
+              the input binding, the validation result and the text to count.
+            </p>
+          </div>
+          <div className="cb-field-path">
+            <div className="cb-field-title">
+              <Icon name="state" size={17} />
+              profile.bio
+            </div>
+            <ol>
+              <li>
+                <code>bio.$formElement</code>
+                <span>
+                  Bind the text area with <code>field.$inputProps</code>.
+                </span>
+              </li>
+              <li>
+                <code>field.message</code>
+                <span>Show the error from the configured validation rule.</span>
+              </li>
+              <li>
+                <code>bio.$derive</code>
+                <span>Calculate characters left whenever the text changes.</span>
+              </li>
+            </ol>
+          </div>
+        </div>
       </div>
-      <section className="cb-benefits" aria-labelledby="state-request">
-        <div className="cb-smallcap">
-          <Icon name="spark" size={16} />
-          Next request for the agent
+      <section className="cb-benefits cb-bio-request" aria-labelledby="state-request">
+        <div>
+          <div className="cb-smallcap">
+            <Icon name="spark" size={16} />
+            Next request for the agent
+          </div>
+          <h3 id="state-request">“Warn me when I have 10 characters left.”</h3>
+          <p>
+            The agent can use the existing count to decide when to show the warning. There’s no
+            extra flag to reset when someone deletes text.
+          </p>
         </div>
-        <h3 id="state-request">“Show how much more I need for free shipping.”</h3>
-        <div className="cb-benefit-grid">
-          <div>
-            <RuleArt kind="selection" />
-            <h4>Read the cart</h4>
-            <p>
-              The agent can read <code>quantity.$get()</code> in the shipping banner. State tracks
-              that read, so the banner reacts when the shopper changes the quantity.
-            </p>
-          </div>
-          <div>
-            <RuleArt kind="shipping" />
-            <h4>Calculate the gap</h4>
-            <p>
-              At two bags, the subtotal is $50. The banner can subtract that from $75 as it renders.
-              There’s no extra <code>remaining</code> value to keep in sync.
-            </p>
-          </div>
-          <div>
-            <RuleArt kind="lookup" />
-            <h4>Check the threshold</h4>
-            <p>
-              Switch between two and three bags. The same click that takes the subtotal to $75
-              should change “$25 to go” to “Free shipping”.
-            </p>
-          </div>
-        </div>
+        <BioExample />
       </section>
     </>
   );

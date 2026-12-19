@@ -266,29 +266,6 @@ export function StateArt() {
   );
 }
 
-export function Tote() {
-  return (
-    <svg className="cb-tote" aria-hidden="true" viewBox="0 0 68 74" fill="none">
-      <rect width="68" height="74" rx="4" fill="#f1eadd" />
-      <ellipse cx="35" cy="64" rx="24" ry="2.5" fill="#d8cbbb" />
-      <g stroke="#263c34" strokeLinejoin="round">
-        <path d="M26 29V17C26 3 45 4 45 18V30" strokeWidth="3" />
-        <path d="M15 24l5-3h34l2 40-5 3-33-1Z" fill="#294c41" />
-        <path d="M14 24h37l1 39H17Z" fill="#618876" />
-        <path d="m17 28 31 .3M20 60l-3-33M49 60l-1-32" stroke="#94b4a0" strokeDasharray="1 2" />
-        <path d="M23 29V18C23 5 41 5 41 18V29" stroke="#36594b" strokeWidth="4" />
-        <path d="M23 29V18C23 5 41 5 41 18V29" stroke="#98b49d" />
-      </g>
-      <g fill="#fff6da" transform="translate(34 45)">
-        {[0, 45, 90, 135].map((angle) => (
-          <ellipse key={angle} rx="2.4" ry="10" transform={`rotate(${angle})`} />
-        ))}
-        <circle r="3" fill="#ef9a42" />
-      </g>
-    </svg>
-  );
-}
-
 export function ComparisonMark({ kind }: { kind: "cross" | "tick" }) {
   const tick = kind === "tick";
   const d = tick ? "M10 32 25 47 54 13" : "M15 13 49 49 M49 13 15 49";
@@ -309,7 +286,7 @@ export function ComparisonMark({ kind }: { kind: "cross" | "tick" }) {
   );
 }
 
-export function RuleArt({ kind }: { kind: "selection" | "roundtrip" | "lookup" | "shipping" }) {
+export function RuleArt({ kind }: { kind: "selection" | "roundtrip" | "lookup" }) {
   return (
     <svg
       className="cb-rule-art"
@@ -370,21 +347,6 @@ export function RuleArt({ kind }: { kind: "selection" | "roundtrip" | "lookup" |
             </text>
           </g>
         </>
-      )}
-      {kind === "shipping" && (
-        <g transform="rotate(-5 74 46)">
-          <path d="M83 32h21l16 19v16H83Z" fill="#ffb780" />
-          <path d="M91 39h11l9 12H91Z" fill="#fffcf6" />
-          <rect x="31" y="19" width="54" height="48" rx="3" fill="#c8afff" />
-          <path d="M51 19h14v15H51Z" fill="#fff7e8" />
-          <path d="M41 52h14m-14 6h8M19 31h6m-11 9h11m-8 9h8" />
-          {[48, 101].map((x) => (
-            <g key={x}>
-              <circle cx={x} cy="68" r="11" fill="#38323f" />
-              <circle cx={x} cy="68" r="5" fill="#fffef9" />
-            </g>
-          ))}
-        </g>
       )}
       {kind === "selection" && (
         <g transform="rotate(-5 74 46)">

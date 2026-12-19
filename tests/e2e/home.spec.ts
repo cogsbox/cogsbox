@@ -34,7 +34,7 @@ test('State updates the intended field and product', async ({ page }) => {
   await expect(page.getByLabel('In stock for Headphones')).toHaveText('In stock');
 });
 
-test('compares field rules and shows local vs shared cart state without shifting the page', async ({
+test('compares field rules and validates the State bio without shifting the page', async ({
   page,
 }) => {
   for (const [file, rule] of [
@@ -63,41 +63,29 @@ test('compares field rules and shows local vs shared cart state without shifting
 
   const views = guide.getByRole('group', { name: 'How each library helps a coding agent' });
   await views.getByText('State').click();
-  const copied = guide.getByRole('region', { name: 'Separate copies' });
-  const shared = guide.getByRole('region', { name: 'Shared state' });
-  await expect(shared).toBeVisible();
+  const example = guide.getByRole('region', { name: /Warn me when/ });
+  await expect(example).toBeVisible();
   expect(await height()).toBe(initialHeight);
-
-  await expect(copied.locator('.cb-bag-file b')).toHaveText([
-    'CartItem.tsx',
-    'Summary.tsx',
-    'Shipping.tsx',
-  ]);
-  await expect(shared.locator('.cb-bag-store b')).toHaveText('cart.quantity');
-  await expect(shared.getByLabel('Shared quantity')).toHaveText('3');
-  await expect(shared.locator('.cb-bag-total').getByText('$75')).toBeVisible();
-  await expect(shared.getByText('Free shipping', { exact: true })).toBeVisible();
-  const remove = copied.getByRole('button', { name: 'Remove one tote' });
-  await remove.click();
-  for (const example of [copied, shared]) {
-    await expect(example.locator('.cb-bag-total').getByText('$50')).toBeVisible();
-    await expect(example.getByText('$25 to free shipping')).toBeVisible();
-  }
-  await remove.click();
-  await expect(remove).toBeDisabled();
-  await expect(shared.getByText('$50 to free shipping')).toBeVisible();
-  const add = shared.getByRole('button', { name: 'Add one tote' });
-  await add.click();
-  await add.click();
-  await expect(shared.locator('.cb-bag-total').getByText('$75')).toBeVisible();
-  await expect(shared.getByText('Free shipping', { exact: true })).toBeVisible();
-  await expect(copied.locator('.cb-bag-total').getByText('$50')).toBeVisible();
-  await expect(copied.getByText('$25 to free shipping')).toBeVisible();
-  await expect(copied.getByLabel('Tote quantity')).toHaveText('3');
-  await expect(shared.getByLabel('Shared quantity')).toHaveText('3');
-  expect(await height()).toBe(initialHeight);
+  const bio = example.getByLabel('Profile bio');
+  const count = example.locator('output');
+  await expect(count).toHaveText('8 left');
+  await bio.fill('a'.repeat(49));
+  await expect(count).toHaveText('11 left');
+  await expect(example.getByText('Almost at the limit.')).toBeHidden();
+  await bio.fill('a'.repeat(50));
+  await expect(example.getByText('Almost at the limit.')).toBeVisible();
+  await bio.fill('a'.repeat(60));
+  await expect(count).toHaveText('0 left');
+  await expect(bio).toHaveAttribute('aria-invalid', 'false');
+  await bio.fill('a'.repeat(61));
+  await expect(count).toHaveText('1 over');
+  await expect(bio).toHaveAttribute('aria-invalid', 'true');
+  await expect(example.getByText('Keep your bio to 60 characters or fewer.')).toBeVisible();
+  await bio.fill('Short bio');
+  await expect(bio).toHaveAttribute('aria-invalid', 'false');
+  await expect(count).toHaveText('51 left');
   await views.getByText('Shape').click();
-  await expect(shared).toBeHidden();
+  await expect(example).toBeHidden();
   expect(await shape.evaluate((el) => el.getBoundingClientRect().height)).toBe(naturalHeight);
   await expect(guide.locator('.cb-lit')).toContainText('toDb:');
   expect(await height()).toBe(initialHeight);
