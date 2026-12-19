@@ -1,0 +1,28 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "cogsbox-state": [
+        "./packages/cogsbox-state/src/index.ts"
+      ],
+      "cogsbox-state/trpc": [
+        "./packages/cogsbox-state/src/trpc/index.ts"
+      ],
+      "cogsbox-shape": [
+        "./packages/cogsbox-shape/src/index.ts"
+      ],
+      "cogsbox-shape/db": [
+        "./packages/cogsbox-shape/src/db/index.ts"
+      ],
+      "cogsbox-shape/db/sqlite": [
+        "./packages/cogsbox-shape/src/db/sqlite/index.ts"
+      ],
+      "cogsbox-shape/db/cloudflare-d1": [
+        "./packages/cogsbox-shape/src/db/cloudflare-d1/index.ts"
+      ],
+      "cogsbox-shape/state": [
+        "./packages/cogsbox-shape/src/state/index.ts"
+      ]
+    }
+  }
+}

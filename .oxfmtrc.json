@@ -1,0 +1,36 @@
+{
+  "singleQuote": true,
+  "trailingComma": "all",
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/routeTree.gen.ts",
+    "**/worker-configuration.d.ts",
+    "**/examples/**",
+    "**/.wrangler/**",
+    "**/.tanstack/**",
+    "**/pnpm-lock.yaml",
+    "**/.setup-logs/**",
+    "**/node_modules/**",
+    "**/test-results/**"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "apps/**/*.{ts,tsx}",
+        "packages/cogsbox-shape/src/**/*.ts"
+      ],
+      "options": {
+        "singleQuote": false
+      }
+    },
+    {
+      "files": [
+        "packages/cogsbox-state/src/**/*.{ts,tsx}"
+      ],
+      "options": {
+        "printWidth": 80,
+        "trailingComma": "es5"
+      }
+    }
+  ]
+}

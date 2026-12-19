@@ -1,0 +1,55 @@
+{
+  "name": "cogsbox-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
+  "volta": {
+    "node": "24.24.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter cogsbox dev",
+    "playground": "pnpm --filter cogsbox-shape-playground dev",
+    "build:libs": "pnpm --filter cogsbox-state --filter cogsbox-shape run build",
+    "build": "pnpm build:libs && pnpm build:apps",
+    "lint": "oxlint apps packages scripts tests vitest.config.ts playwright.config.ts --deny-warnings",
+    "format": "oxfmt --write",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:types": "tsc -p tests/tsconfig.json",
+    "test:packages": "node scripts/test-packages.mjs",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.json && pnpm test:types",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:packages && pnpm build:apps && pnpm test:e2e",
+    "build:apps": "pnpm --filter cogsbox build && pnpm --filter cogsbox-shape-playground build",
+    "test:shuffle": "vitest run --sequence.shuffle"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "expect-type": "catalog:",
+    "jsdom": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.24.0",
+      "onFail": "download"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.source.json",
+  "compilerOptions": {
+    "rootDir": "../.."
+  },
+  "include": [
+    "src",
+    "vite.config.ts"
+  ]
+}

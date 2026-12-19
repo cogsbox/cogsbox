@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.source.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "types": ["node", "@testing-library/jest-dom", "vite/client"]
+  },
+  "include": ["../packages/*/tests", "../apps/*/tests", "setup.ts"]
+}

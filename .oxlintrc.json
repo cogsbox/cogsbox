@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "warn"
+  },
+  "rules": {
+    "no-debugger": "error",
+    "no-unreachable": "error",
+    "no-duplicate-imports": "error",
+    "no-duplicate-case": "error"
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/routeTree.gen.ts",
+    "**/worker-configuration.d.ts",
+    "**/examples/**",
+    "**/.wrangler/**",
+    "**/.tanstack/**",
+    "**/coverage/**"
+  ]
+}

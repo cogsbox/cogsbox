@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.source.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "types": [
+      "node",
+      "vite/client"
+    ]
+  },
+  "include": [
+    "apps/*/src",
+    "apps/*/vite.config.ts",
+    "packages/*/src",
+    "tests/e2e",
+    "*.config.ts",
+    "tests/setup.ts"
+  ]
+}

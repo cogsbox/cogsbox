@@ -1,0 +1,75 @@
+{
+  "name": "cogsbox-shape",
+  "version": "0.5.237",
+  "description": "A TypeScript library for creating type-safe database schemas with Zod validation, SQL type definitions, and automatic client/server transformations. Unifies client, server, and database types through a single schema definition, with built-in support for relationships and serialization.",
+  "license": "MIT",
+  "repository": "github:cogsbox/cogsbox-shape",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./db": {
+      "types": "./dist/db/index.d.ts",
+      "import": "./dist/db/index.js",
+      "default": "./dist/db/index.js"
+    },
+    "./db/sqlite": {
+      "types": "./dist/db/sqlite/index.d.ts",
+      "import": "./dist/db/sqlite/index.js",
+      "default": "./dist/db/sqlite/index.js"
+    },
+    "./db/cloudflare-d1": {
+      "types": "./dist/db/cloudflare-d1/index.d.ts",
+      "import": "./dist/db/cloudflare-d1/index.js",
+      "default": "./dist/db/cloudflare-d1/index.js"
+    },
+    "./state": {
+      "types": "./dist/state/index.d.ts",
+      "import": "./dist/state/index.js",
+      "default": "./dist/state/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "bin": {
+    "cogsbox-shape": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-library.mjs",
+    "prepack": "pnpm build",
+    "test": "pnpm -w exec vitest run --project shape --project database --project integration"
+  },
+  "volta": {
+    "extends": "../../package.json"
+  },
+  "dependencies": {
+    "commander": "^15.1.0",
+    "kysely": "catalog:",
+    "tsx": "catalog:",
+    "uuid": "^14.0.3"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "catalog:"
+  },
+  "peerDependencies": {
+    "cogsbox-state": "^0.5.490",
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "cogsbox-state": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "catalog:",
+    "zod": "catalog:",
+    "cogsbox-state": "workspace:*"
+  }
+}
