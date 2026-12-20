@@ -255,13 +255,20 @@ Use `.methods()` to attach actions to state nodes. See [README.md](./README.md#p
 ```ts
 const s3Plugin = createPlugin('s3')
   .methods(({ array }) => ({
-    uploadAll: array(async (ctx, bucket: string) => {
-      await uploadMany(ctx.$get(), bucket);
+    uploadAll: array(async (files, bucket: string) => {
+      await uploadMany(files.$get(), bucket);
     }),
   }));
 
 // Real state fields win over plugin methods with the same name
 ```
+
+An `array(...)` or `path(...).array(...)` handler receives the State array
+itself. It can use `$filter()`, `$sort()`, and `$list()` on the caller's current
+view. For plugin options or field metadata, call
+`files.$getPluginContext('s3')` on that same array. Declare the first argument
+as `StateObject<Row[]>` when a method requires a specific row shape. The
+remaining arguments become the public `$method(...)` arguments.
 
 ---
 

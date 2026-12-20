@@ -419,6 +419,9 @@ body {
 .cb-code em {
   color: #a7e8c1;
 }
+.cb-code-type {
+  color: #91e3c0;
+}
 .cb-code u {
   color: #90ccfb;
 }

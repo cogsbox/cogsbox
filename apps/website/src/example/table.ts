@@ -1,6 +1,5 @@
-import type { ChainMethodContext } from "cogsbox-state";
+import type { ChainMethodContext, StateObject } from "cogsbox-state";
 
-type Row = Record<string, unknown>;
 export type TableOptions = {
   columns?: string[];
   labels?: Record<string, string>;
@@ -12,7 +11,7 @@ export type TableOptions = {
 type Settings = {
   query: string;
   page: number;
-  sortBy: keyof Row | null;
+  sortBy: string | null;
   direction: "asc" | "desc";
   order: string[];
   hidden: string[];
@@ -20,11 +19,25 @@ type Settings = {
   pageSize: number;
 };
 
+function cell(row: unknown, key: string): unknown {
+  return row !== null && typeof row === "object"
+    ? (row as Record<string, unknown>)[key]
+    : undefined;
+}
+
 // Only view settings belong in field metadata. The source array stays intact.
-export function tableView(field: ChainMethodContext, config: string[] | TableOptions) {
+export function tableView(
+  thisArray: StateObject<unknown[]>,
+  field: ChainMethodContext,
+  config: string[] | TableOptions,
+  paginate = true,
+) {
   const options = Array.isArray(config) ? { columns: config } : config;
-  const source: Row[] = field.$get();
-  const keys = options.columns ?? Object.keys(source[0] ?? {});
+  const source = thisArray.$get();
+  const firstRow = source[0];
+  const keys =
+    options.columns ??
+    Object.keys(firstRow != null && typeof firstRow === "object" ? firstRow : {});
   const defaults: Settings = {
     query: "",
     page: 0,
@@ -47,28 +60,32 @@ export function tableView(field: ChainMethodContext, config: string[] | TableOpt
     options.labels?.[key] ?? key.charAt(0).toUpperCase() + key.slice(1);
   const { filterBy } = options;
   const choices = filterBy
-    ? [...new Set(source.map((row) => String(row[filterBy] ?? "")))].filter(Boolean).sort()
+    ? [...new Set(source.map((row) => String(cell(row, filterBy) ?? "")))].filter(Boolean).sort()
     : [];
   const search = query.trim().toLowerCase();
-  const matches = source.filter(
+  let matches = thisArray.$filter(
     (row) =>
-      (!filterBy || !filter || String(row[filterBy]) === filter) &&
+      (!filterBy || !filter || String(cell(row, filterBy)) === filter) &&
       columns.some((key) =>
-        String(row[key] ?? "")
+        String(cell(row, key) ?? "")
           .toLowerCase()
           .includes(search),
       ),
   );
   if (sortBy && columns.includes(sortBy)) {
     const collator = new Intl.Collator(undefined, { numeric: true });
-    matches.sort(
+    matches = matches.$sort(
       (a, b) =>
-        collator.compare(String(a[sortBy] ?? ""), String(b[sortBy] ?? "")) *
+        collator.compare(String(cell(a, sortBy) ?? ""), String(cell(b, sortBy) ?? "")) *
         (direction === "asc" ? 1 : -1),
     );
   }
-  const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+  const matchCount = matches.$get().length;
+  const pageCount = Math.max(1, Math.ceil(matchCount / pageSize));
   const page = Math.min(settings.page, pageCount - 1);
+  const rows = paginate
+    ? matches.$filter((_, index) => index >= page * pageSize && index < (page + 1) * pageSize)
+    : matches;
   function commit(patch: Partial<Settings>) {
     field.setFieldMetaData({ ...settings, ...patch });
     field.notifyPluginMeta("view");
@@ -109,10 +126,12 @@ export function tableView(field: ChainMethodContext, config: string[] | TableOpt
       value: query,
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
     },
-    rows: matches.slice(page * pageSize, (page + 1) * pageSize),
+    rows,
+    hasRows: matchCount > 0,
+    cell,
     page,
     pageCount,
-    sort: (column: keyof Row) =>
+    sort: (column: string) =>
       commit({
         sortBy: column,
         direction: sortBy === column && direction === "asc" ? "desc" : "asc",

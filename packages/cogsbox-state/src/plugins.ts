@@ -36,15 +36,16 @@ export type ChainMethodContext<TOptions = any, THookReturn = any> = {
   setFieldDisabled: (disabled: boolean) => void;
 };
 
-export type ChainMethodHandler = (
-  ctx: ChainMethodContext<any, any>,
+export type ChainMethodHandler<TReceiver = ChainMethodContext<any, any>> = (
+  receiver: TReceiver,
   ...args: any[]
 ) => any;
 
 export type ChainMethodDefinition<
-  THandler extends ChainMethodHandler = ChainMethodHandler,
+  THandler extends ChainMethodHandler<any> = ChainMethodHandler,
+  TTarget extends ChainMethodTarget = ChainMethodTarget,
 > = {
-  target: ChainMethodTarget;
+  target: TTarget;
   pathPattern?: string[];
   handler: THandler;
 };
@@ -62,9 +63,27 @@ type LiteralStringKeys<T> = string extends keyof T
   ? never
   : Extract<keyof T, string>;
 
-export type ChainMethodCallables<TMethods> = {
+type ArrayMethodMatches<TMethod, TValue> =
+  TMethod extends ChainMethodDefinition<infer THandler, 'array'>
+    ? [NonNullable<TValue>] extends [never]
+      ? false
+      : [NonNullable<TValue>] extends [unknown[]]
+        ? Parameters<THandler>[0] extends { $get(): infer TArray }
+          ? [NonNullable<TValue>] extends [TArray]
+            ? true
+            : false
+          : true
+        : false
+    : true;
+
+export type ChainMethodCallables<TMethods, TValue = any> = {
   [
-    K in LiteralStringKeys<TMethods> as K extends string ? `$${K}` : never
+    K in LiteralStringKeys<TMethods> as ArrayMethodMatches<
+      TMethods[K],
+      TValue
+    > extends true
+      ? `$${K}`
+      : never
   ]: TMethods[K] extends ChainMethodDefinition<infer TFn>
     ? ChainMethodCallable<TFn>
     : never;
@@ -484,8 +503,16 @@ type MethodFactory = <TArgs extends any[], TReturn>(
   (ctx: ChainMethodContext<any, any>, ...args: TArgs) => TReturn
 >;
 
+type ArrayMethodFactory = <
+  TArgs extends any[],
+  TReturn,
+  TArray extends { $get(): unknown[] } = StateObject<unknown[]>,
+>(
+  handler: (state: TArray, ...args: TArgs) => TReturn
+) => ChainMethodDefinition<(state: TArray, ...args: TArgs) => TReturn, 'array'>;
+
 type PathMethodFactory = MethodFactory & {
-  array: MethodFactory;
+  array: ArrayMethodFactory;
   object: MethodFactory;
   primitive: MethodFactory;
   boolean: MethodFactory;
@@ -494,7 +521,7 @@ type PathMethodFactory = MethodFactory & {
 
 type MethodsBuilderParams = {
   path: (selector: (state: any) => any) => PathMethodFactory;
-  array: MethodFactory;
+  array: ArrayMethodFactory;
   object: MethodFactory;
   primitive: MethodFactory;
   boolean: MethodFactory;
@@ -508,6 +535,10 @@ const createMethodDefinition =
     pathPattern,
     handler,
   });
+
+const createArrayMethodDefinition =
+  (pathPattern?: string[]): ArrayMethodFactory =>
+  (handler) => ({ target: 'array', pathPattern, handler });
 
 const createPathRecorder = () => {
   const path: string[] = [];
@@ -536,7 +567,7 @@ const createMethodsBuilderParams = (): MethodsBuilderParams => {
       'any',
       pathPattern
     ) as PathMethodFactory;
-    base.array = createMethodDefinition('array', pathPattern);
+    base.array = createArrayMethodDefinition(pathPattern);
     base.object = createMethodDefinition('object', pathPattern);
     base.primitive = createMethodDefinition('primitive', pathPattern);
     base.boolean = createMethodDefinition('boolean', pathPattern);
@@ -547,7 +578,7 @@ const createMethodsBuilderParams = (): MethodsBuilderParams => {
 
   return {
     path,
-    array: createMethodDefinition('array'),
+    array: createArrayMethodDefinition(),
     object: createMethodDefinition('object'),
     primitive: createMethodDefinition('primitive'),
     boolean: createMethodDefinition('boolean'),

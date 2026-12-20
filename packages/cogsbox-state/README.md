@@ -351,13 +351,14 @@ const s3Plugin = createPlugin('s3').methods(({ path, array }) => ({
     }
   ),
 
-  sendManyToS3: array(async (ctx, bucket: string) => {
-    return uploadMany(ctx.$get(), bucket);
+  sendManyToS3: array(async (files, bucket: string) => {
+    return uploadMany(files.$get(), bucket);
   }),
 
   sendGalleryToS3: path((state) => state.galleries.$.images).array(
-    async (ctx, bucket: string) => {
-      return uploadMany(ctx.$get(), bucket, ctx.options?.bucketPrefix);
+    async (images, bucket: string) => {
+      const { options } = images.$getPluginContext('s3');
+      return uploadMany(images.$get(), bucket, options?.bucketPrefix);
     }
   ),
 }));
@@ -404,8 +405,9 @@ matches calls like:
 assets.users.$index(0).profile.image.$sendToS3('avatars');
 ```
 
-The first handler argument is a scoped plugin context. The remaining handler
-arguments become the chain method arguments, and the return type is preserved:
+Array handlers receive the State array proxy as their first argument. Other
+handlers receive a scoped plugin context. The remaining handler arguments become
+the chain method arguments, and the return type is preserved:
 
 ```typescript
 const imagePlugin = createPlugin('images').methods(({ field }) => ({

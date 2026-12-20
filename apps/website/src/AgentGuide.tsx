@@ -4,8 +4,6 @@ import { ComparisonMark, RuleArt } from "./Illustrations";
 import { Code } from "./Code";
 import { names, libraries } from "./catalog";
 import { DirectoryTable } from "./example/DirectoryTable";
-import usageSource from "./example/DirectoryTable.tsx?raw";
-import pluginSource from "./example/plugin.tsx?raw";
 
 const topics = [...libraries, "plugin"] as const;
 type Topic = (typeof topics)[number];
@@ -311,13 +309,31 @@ function AgentDecisions() {
   );
 }
 
+const tablePluginExample = `type Row = Record<string, string | number>;
+const tablePlugin = createPlugin("table").methods(({ array }) => ({
+  table: array((thisArray: StateObject<Row[]>, columnKeys: string[], search: string, sortBy: string) => {
+    const rows = thisArray
+      .$filter(row => columnKeys.some(key => String(row[key] ?? "").includes(search)))
+      .$sort((a, b) => String(a[sortBy] ?? "").localeCompare(String(b[sortBy] ?? "")));
+    return (
+      <table>
+        <thead><tr>{columnKeys.map(key => <th key={key}>{key}</th>)}</tr></thead>
+        <tbody>{rows.$list(row => (
+          <tr>{columnKeys.map(key => <td key={key}>{row[key]?.$get()}</td>)}</tr>
+        ))}</tbody>
+      </table>
+    );
+  }),
+}));`;
+
+const tableUsage = `function DirectoryTable({ list, search, sortBy }) {
+  const { contacts, companies } = useCogsState("workspace");
+  if (list === "contacts") return contacts.$table(["name", "city"], search, sortBy);
+  return companies.$table(["company", "employees"], search, sortBy);
+}`;
+
 function PluginGuide() {
   const [list, setList] = useState<"contacts" | "companies">("contacts");
-  const plugin = pluginSource.slice(pluginSource.indexOf("export const tablePlugin")).trim();
-  const usage = usageSource
-    .slice(usageSource.indexOf("  const { contacts"), usageSource.lastIndexOf("}"))
-    .replace(/^  /gm, "")
-    .trim();
   return (
     <>
       <div className="cb-twocol cb-packing cb-plugin">
@@ -325,11 +341,11 @@ function PluginGuide() {
           <div className="cb-rule-head">
             <h3>One table plugin</h3>
             <p>
-              <code>$table()</code> gives each array the same controls. The plugin handles details
-              such as returning to the first page when someone enters a new search.
+              <code>array()</code> puts <code>$table()</code> on State arrays. State supplies{" "}
+              <code>thisArray</code>. The call supplies the column keys, search text, and sort key.
             </p>
           </div>
-          <Code file="plugin.tsx" source={plugin} selected={1} />
+          <Code file="plugin.tsx" source={tablePluginExample} selected={3} />
         </div>
         <div className="cb-one">
           <div className="cb-rule-head">
@@ -341,11 +357,7 @@ function PluginGuide() {
             </p>
           </div>
           <div className="cb-table-demo">
-            <Code
-              file="Directory.tsx"
-              source={usage}
-              selected={usage.split("\n").findIndex((line) => line.includes(list + ".$table"))}
-            />
+            <Code file="Directory.tsx" source={tableUsage} selected={list === "contacts" ? 2 : 3} />
             <div role="group" aria-label="Table source" className="cb-table-switch">
               {(["contacts", "companies"] as const).map((key) => (
                 <button key={key} aria-pressed={key === list} onClick={() => setList(key)}>

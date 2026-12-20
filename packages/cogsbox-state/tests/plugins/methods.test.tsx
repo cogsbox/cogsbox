@@ -1,7 +1,7 @@
 import { resetState } from '../fixtures/reset';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { renderHook, render, screen } from '@testing-library/react';
-import { createCogsState } from '../../src/CogsState';
+import { act, fireEvent, renderHook, render, screen } from '@testing-library/react';
+import { createCogsState, type StateObject } from '../../src/CogsState';
 import { createPluginContext } from '../../src/plugins';
 
 import z from 'zod';
@@ -17,12 +17,12 @@ describe('Plugin methods and initial values', () => {
     });
 
     const chainPlugin = createPlugin('chainPlugin').methods(({ array, path }) => ({
-      sendManyToS3: array((ctx, bucket: string) => {
+      sendManyToS3: array((files, bucket: string) => {
         calls.push({
           method: 'sendManyToS3',
           bucket,
-          path: ctx.path,
-          value: ctx.$get(),
+          path: files.$_path,
+          value: files.$get(),
         });
         return `array:${bucket}`;
       }),
@@ -38,14 +38,14 @@ describe('Plugin methods and initial values', () => {
           return { uploaded: true, bucket, prefix };
         },
       ),
-      sendGalleryToS3: path((state) => state.galleries.$.images).array((ctx, bucket: string) => {
+      sendGalleryToS3: path((state) => state.galleries.$.images).array((images, bucket: string) => {
         calls.push({
           method: 'sendGalleryToS3',
           bucket,
-          path: ctx.path,
-          value: ctx.$get(),
+          path: images.$_path,
+          value: images.$get(),
         });
-        return ctx.options?.bucketPrefix ?? 'none';
+        return images.$getPluginContext('chainPlugin').options?.bucketPrefix ?? 'none';
       }),
     }));
 
@@ -97,6 +97,74 @@ describe('Plugin methods and initial values', () => {
         value: ['one.png', 'two.png'],
       },
     ]);
+  });
+
+  it('passes the exact array proxy to a plugin and keeps its filtered and sorted rows editable', () => {
+    const { createPlugin } = createPluginContext();
+    const plugin = createPlugin('directory').methods(({ array }) => ({
+      inspect: array((companies) => companies),
+      table: array((companies: StateObject<{ name: string; active: boolean }[]>) =>
+        companies
+          .$filter((row) => row.active)
+          .$list((row) => (
+            <button onClick={() => row.name.$update('Updated')}>{row.name.$get()}</button>
+          )),
+      ),
+    }));
+    const { useCogsState } = createCogsState(
+      {
+        directory: {
+          companies: [
+            { name: 'Zulu', active: true },
+            { name: 'Inactive', active: false },
+            { name: 'Alpha', active: true },
+            { name: 'Omitted', active: true },
+          ],
+        },
+      },
+      { plugins: [plugin] },
+    );
+    const { result } = renderHook(() => useCogsState('directory'));
+    const view = result.current.companies
+      .$filter((row) => row.name !== 'Omitted')
+      .$sort((a, b) => a.name.localeCompare(b.name));
+
+    expect(view.$inspect()).toBe(view);
+    render(view.$table());
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Alpha',
+      'Zulu',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Alpha' }));
+    expect(result.current.companies.$get().map((row) => row.name)).toEqual([
+      'Zulu',
+      'Inactive',
+      'Updated',
+      'Omitted',
+    ]);
+  });
+
+  it('keeps separate transforms when two plugin views initially contain the same rows', () => {
+    const { createPlugin } = createPluginContext();
+    const plugin = createPlugin('filterViews').methods(({ array }) => ({
+      renderNames: array((rows: StateObject<string[]>) =>
+        rows.$list((row) => <li>{row.$get()}</li>),
+      ),
+    }));
+    const { useCogsState } = createCogsState({ names: ['Amber'] }, { plugins: [plugin] });
+    const { result } = renderHook(() => useCogsState('names'));
+    const startsWithA = result.current.$filter((name) => name.startsWith('A'));
+    const containsM = result.current.$filter((name) => name.includes('m'));
+
+    render(
+      <>
+        <ul aria-label="Starts with A">{startsWithA.$renderNames()}</ul>
+        <ul aria-label="Contains m">{containsM.$renderNames()}</ul>
+      </>,
+    );
+    act(() => result.current.$insert('Apricot'));
+    expect(screen.getByRole('list', { name: 'Starts with A' }).textContent).toBe('AmberApricot');
+    expect(screen.getByRole('list', { name: 'Contains m' }).textContent).toBe('Amber');
   });
 
   it('should attach custom methods from multiple plugins', () => {

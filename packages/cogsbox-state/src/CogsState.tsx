@@ -1,7 +1,11 @@
 'use client';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect.js';
 import { pluginStore } from './pluginStore.js';
-import { type ChainMethodCallables, type CogsPlugin } from './plugins.js';
+import {
+  type ChainMethodCallables,
+  type ChainMethodContext,
+  type CogsPlugin,
+} from './plugins.js';
 import {
   createElement,
   startTransition,
@@ -195,6 +199,7 @@ export type EndType<
     opts?: PerPathFormOptsType<T, TPlugins>
   ) => JSX.Element;
   $get: () => T;
+  $getPluginContext: (pluginName: string) => ChainMethodContext;
   $derive: <R>(selector: (state: StateObject<T, TPlugins>) => R) => R;
   $$get: () => JSX.Element;
   $$derive: {
@@ -404,7 +409,7 @@ export type StateObject<
       }) => void
     ) => void;
     $getLocalStorage: (key: string) => LocalStorageData<T> | null;
-  } & PluginChainMethodCallables<TPlugins>;
+  } & PluginChainMethodCallables<TPlugins, T>;
 export type CogsUpdate<T extends unknown> = UpdateType<T>;
 
 type UnionToIntersection<T> = (
@@ -415,11 +420,12 @@ type UnionToIntersection<T> = (
 
 type PluginChainMethodCallables<
   TPlugins extends readonly CogsPlugin<any, any, any, any, any, any, any>[],
-> = UnionToIntersection<PluginChainMethodCallable<TPlugins[number]>>;
+  TValue,
+> = UnionToIntersection<PluginChainMethodCallable<TPlugins[number], TValue>>;
 
-type PluginChainMethodCallable<TPlugin> =
+type PluginChainMethodCallable<TPlugin, TValue> =
   TPlugin extends CogsPlugin<any, any, any, any, any, infer TMethods>
-    ? ChainMethodCallables<TMethods>
+    ? ChainMethodCallables<TMethods, TValue>
     : {};
 
 type EffectiveSetStateArg<
@@ -1813,6 +1819,12 @@ const applyTransforms = (
 
   // Apply each transform using just IDs
   for (const transform of transforms) {
+    if (
+      transform.path.length !== path.length ||
+      transform.path.some((segment, index) => segment !== path[index])
+    )
+      continue;
+
     if (transform.type === 'filter') {
       const filtered: any[] = [];
       ids.forEach((id, index) => {
@@ -1998,6 +2010,8 @@ function createProxyHandler<
   sessionId?: string
 ): StateObject<T, TPlugins> {
   const proxyCache = new Map<string, any>();
+  const transformIds = new WeakMap<Function, number>();
+  let nextTransformId = 0;
   // A mounted owner can visit indefinitely many item paths and derived views.
   const maxCachedProxies = 1000;
 
@@ -2016,7 +2030,17 @@ function createProxyHandler<
     }
 
     const derivationSignature = meta
-      ? JSON.stringify(meta.arrayViews || meta.transforms)
+      ? JSON.stringify([
+          meta.arrayViews,
+          meta.transforms?.map(({ type, fn, path: transformPath }) => {
+            let id = transformIds.get(fn);
+            if (id === undefined) {
+              id = nextTransformId++;
+              transformIds.set(fn, id);
+            }
+            return [type, transformPath, id];
+          }),
+        ])
       : '';
 
     const cacheKey =
@@ -2030,6 +2054,47 @@ function createProxyHandler<
     const stateKeyPathKey = [stateKey, ...path].join('.');
 
     const proxyTarget = () => {};
+
+    function getPluginContext(pluginName: string): ChainMethodContext {
+      const store = pluginStore.getState();
+      return {
+        stateKey,
+        path,
+        pluginName,
+        options: store.pluginOptions.get(stateKey)?.get(pluginName),
+        hookData: store.getHookResult(stateKey, pluginName),
+        $get: () => getScopedData(stateKey, path, meta).value,
+        $update: (payload) => {
+          effectiveSetState(payload, path, { updateType: 'update' });
+          return { synced: () => {} };
+        },
+        $applyOperation: (operation: UpdateTypeDetail, metaData) => {
+          effectiveSetState(operation.newValue, operation.path, {
+            updateType: operation.updateType,
+            itemId: operation.itemId,
+            metaData,
+          });
+        },
+        getFieldMetaData: () =>
+          getPluginMetaDataMap(stateKey, path)?.get(pluginName),
+        setFieldMetaData: (data) =>
+          setPluginMetaData(stateKey, path, pluginName, data),
+        removeFieldMetaData: () =>
+          removePluginMetaData(stateKey, path, pluginName),
+        watchPluginMeta: (scope) =>
+          registerComponentDependency(
+            stateKey,
+            componentId,
+            pluginMetaDependencyPath(path, pluginName, scope)
+          ),
+        notifyPluginMeta: (scope) =>
+          notifyPluginMetaDependency(stateKey, path, pluginName, scope),
+        getFieldRefs: () => getFieldRefsForPath(stateKey, path),
+        getFieldElements: () => getFieldElementsForPath(stateKey, path),
+        setFieldDisabled: (disabled) =>
+          setFieldDisabledForPath(stateKey, path, disabled),
+      };
+    }
 
     const handler = {
       apply(target: any, thisArg: any, args: any) {
@@ -2089,6 +2154,7 @@ function createProxyHandler<
         if (typeof prop !== 'string') {
           return Reflect.get(target, prop);
         }
+        if (prop === '$getPluginContext') return getPluginContext;
         if (path.length === 0 && prop in rootLevelMethods) {
           return rootLevelMethods[prop as keyof typeof rootLevelMethods];
         }
@@ -2129,70 +2195,12 @@ function createProxyHandler<
             if (!pathMatchesPattern(path, chainMethod.pathPattern)) continue;
             if (!valueMatchesChainTarget(value, chainMethod.target)) continue;
 
-            return (...args: any[]) => {
-              const store = pluginStore.getState();
-              const options = store.pluginOptions
-                .get(stateKey)
-                ?.get(plugin.name);
-              const hookData = store.getHookResult(stateKey, plugin.name);
+            if (chainMethod.target === 'array') {
+              return (...args: any[]) => chainMethod.handler(receiver, ...args);
+            }
 
-              return chainMethod.handler(
-                {
-                  stateKey,
-                  path,
-                  pluginName: plugin.name,
-                  options,
-                  hookData,
-                  $get: () => getScopedData(stateKey, path, meta).value,
-                  $update: (payload: any) => {
-                    effectiveSetState(payload, path, {
-                      updateType: 'update',
-                    });
-
-                    return {
-                      syned: () => {
-                        // Removed: sync status tracking is now owned by Shape Plugin
-                      },
-                    };
-                  },
-                  $applyOperation: (
-                    operation: UpdateTypeDetail,
-                    metaData?: Record<string, any>
-                  ) => {
-                    effectiveSetState(operation.newValue, operation.path, {
-                      updateType: operation.updateType,
-                      itemId: operation.itemId,
-                      metaData,
-                    });
-                  },
-                  getFieldMetaData: () =>
-                    getPluginMetaDataMap(stateKey, path)?.get(plugin.name),
-                  setFieldMetaData: (data: Record<string, any>) =>
-                    setPluginMetaData(stateKey, path, plugin.name, data),
-                  removeFieldMetaData: () =>
-                    removePluginMetaData(stateKey, path, plugin.name),
-                  watchPluginMeta: (scope?: string) =>
-                    registerComponentDependency(
-                      stateKey,
-                      componentId,
-                      pluginMetaDependencyPath(path, plugin.name, scope)
-                    ),
-                  notifyPluginMeta: (scope?: string) =>
-                    notifyPluginMetaDependency(
-                      stateKey,
-                      path,
-                      plugin.name,
-                      scope
-                    ),
-                  getFieldRefs: () => getFieldRefsForPath(stateKey, path),
-                  getFieldElements: () =>
-                    getFieldElementsForPath(stateKey, path),
-                  setFieldDisabled: (disabled: boolean) =>
-                    setFieldDisabledForPath(stateKey, path, disabled),
-                },
-                ...args
-              );
-            };
+            return (...args: any[]) =>
+              chainMethod.handler(getPluginContext(plugin.name), ...args);
           }
         }
         if (prop === '$_rebuildStateShape') {

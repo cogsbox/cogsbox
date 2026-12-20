@@ -1,7 +1,23 @@
-const tokens = /(\/\/.*|"[^"]*"|\b(?:const|return|type|typeof)\b|\b[0-9]+\b|[$\w]+(?=\()|[<>&])/g;
+const typeTokens = String.raw`\b(?:string|number|boolean|unknown|any|never|void|bigint|symbol)\b(?:\[\])*|\b[A-Z][\w$]*<[^<>]+>(?:\[\])*`;
+const tokens = new RegExp(
+  String.raw`(\/\/.*|"[^"]*"|\b(?:const|return|type|typeof)\b|(?<=\btype )[A-Z][\w$]*|${typeTokens}|\b[0-9]+\b|[$\w]+(?=\()|[<>&])`,
+  "g",
+);
+const isType = new RegExp(`^(?:${typeTokens})$`);
+
 export function highlight(line: string) {
-  return line.split(tokens).map((token, i) => {
+  const parts = line.split(tokens);
+  return parts.map((token, i) => {
     if (i % 2 === 0) return token;
+    const typeAlias =
+      parts[i - 2] === "type" && parts[i - 1] === " " && /^[A-Z][\w$]*$/.test(token);
+    if (isType.test(token) || typeAlias) {
+      return (
+        <span className="cb-code-type" key={i}>
+          {token}
+        </span>
+      );
+    }
     const Tag =
       token.startsWith('"') || token.startsWith("//")
         ? "em"

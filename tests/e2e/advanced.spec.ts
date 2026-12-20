@@ -128,7 +128,8 @@ test('the table plugin is nested under Shape and Plugins and has shareable examp
     'data-selected',
     'true',
   );
-  await expect(section.getByRole('tabpanel')).toContainText('createPlugin("table")');
+  await expect(section.getByRole('tabpanel')).toContainText('const pluginName = "table"');
+  await expect(section.getByRole('tabpanel')).toContainText('createPlugin(pluginName)');
   await section.getByRole('tab', { name: 'Register.tsx' }).click();
   await expect(section.getByRole('tabpanel')).toContainText('plugins: [tablePlugin]');
   await choose('Column controls');

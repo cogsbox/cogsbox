@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { expectTypeOf } from 'expect-type';
 import { renderHook } from '@testing-library/react';
 import { z } from 'zod';
-import { createCogsState } from '../../src/CogsState';
+import { createCogsState, type StateObject } from '../../src/CogsState';
 import {
   createPluginContext,
   type ChainMethodContext,
@@ -127,5 +127,36 @@ describe('plugin return types', () => {
 
     // @ts-expect-error shape method retains its own argument type
     result.current.$status(42);
+  });
+
+  it('types the array receiver and restricts array plugin methods to compatible arrays', () => {
+    type Company = { name: string; employees: number };
+    const { createPlugin } = createPluginContext();
+    const directory = createPlugin('directory').methods(({ array }) => ({
+      count: array((rows) => rows.$get().length),
+      orderBy: array((companies: StateObject<Company[]>, key: keyof Company) => {
+        const sorted = companies.$sort((a, b) => String(a[key]).localeCompare(String(b[key])));
+        sorted.$list((row) => {
+          expectTypeOf(row.employees.$get()).toEqualTypeOf<number>();
+        });
+        return sorted.$filter((row) => row.employees > 0).$get();
+      }),
+    }));
+    const { useCogsState } = createCogsState(
+      { workspace: { companies: [] as Company[], names: ['Ada'], query: '', empty: null } },
+      { plugins: [directory] },
+    );
+    const { result } = renderHook(() => useCogsState('workspace'));
+
+    expectTypeOf(result.current.companies.$orderBy('employees')).toEqualTypeOf<Company[]>();
+    expectTypeOf(result.current.names.$count()).toEqualTypeOf<number>();
+    // @ts-expect-error the key must be a Company field
+    result.current.companies.$orderBy('city');
+    // @ts-expect-error the method expects a Company array
+    result.current.names.$orderBy('name');
+    // @ts-expect-error array methods are not available on scalar fields
+    result.current.query.$count();
+    // @ts-expect-error a null-only field cannot be used as an array
+    result.current.empty.$count();
   });
 });

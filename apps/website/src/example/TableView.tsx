@@ -117,11 +117,12 @@ export function Columns({ view }: Props) {
 export function Rows({ view }: Props) {
   return (
     <tbody>
-      {view.rows.map((row, index) => (
-        <tr key={index}>
-          {view.columns.map((key) => (
-            <td key={key}>{view.options.format?.[key]?.(row[key]) ?? String(row[key] ?? "")}</td>
-          ))}
+      {view.rows.$list((row) => (
+        <tr>
+          {view.columns.map((key) => {
+            const value = view.cell(row.$get(), key);
+            return <td key={key}>{view.options.format?.[key]?.(value) ?? String(value ?? "")}</td>;
+          })}
         </tr>
       ))}
     </tbody>
@@ -129,7 +130,6 @@ export function Rows({ view }: Props) {
 }
 
 export function Pagination({ view }: Props) {
-  if (!view.rows.length) return <span role="status">No matches</span>;
   return (
     <div className="cb-table-pages">
       <button disabled={!view.page} onClick={() => view.setPage(view.page - 1)}>

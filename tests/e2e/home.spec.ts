@@ -372,25 +372,29 @@ test('a table plugin shares its behavior but keeps separate settings for each ar
   await guide.getByRole('button', { name: 'Plugins' }).click();
   const table = guide.getByRole('table');
   const search = guide.getByRole('searchbox');
-  const next = guide.getByRole('button', { name: 'Next', exact: true });
-  await expect(guide.getByLabel('plugin.tsx')).toContainText('<table');
+  const source = guide.getByLabel('plugin.tsx');
+  await expect(source.locator('.cb-code-type')).toContainText([
+    'Row',
+    'StateObject<Row[]>',
+    'string[]',
+  ]);
+  await expect(source).toContainText('.$filter(');
+  await expect(source).toContainText('.$sort(');
+  await expect(source).toContainText('rows.$list(');
   const panel = guide.getByLabel('Directory.tsx');
-  await expect(panel).toContainText('contacts.$table');
-  await expect(panel).toContainText('companies.$table');
-  await next.click();
-  await expect(guide.getByText('Page 2 of 2')).toBeVisible();
+  await expect(panel).toContainText('contacts.$table(["name", "city"], search, sortBy)');
+  await expect(panel).toContainText('companies.$table(["company", "employees"], search, sortBy)');
+  await expect(panel.locator('[aria-current]')).toContainText('["name", "city"]');
+  await expect(guide.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
+  await expect(table.getByRole('cell')).toHaveCount(12);
   await table.getByRole('button', { name: 'Name' }).click();
-  await expect(guide.getByText('Page 1 of 2')).toBeVisible();
   await expect(table.getByRole('cell').first()).toHaveText('Alex Park');
-  await next.click();
   await search.fill('London');
-  await expect(guide.getByText('Page 1 of 1')).toBeVisible();
   await expect(table.getByRole('cell')).toHaveText(['Ava Chen', 'London', 'River Cruz', 'London']);
   await guide.getByRole('button', { name: 'Companies', exact: true }).click();
-  await expect(panel.locator('[aria-current]')).toContainText(
-    'companies.$table(["company", "employees"])',
-  );
+  await expect(panel.locator('[aria-current]')).toContainText('["company", "employees"]');
   await expect(search).toHaveValue('');
+  await expect(table.getByRole('columnheader')).toHaveText([/Company/, /Employees/]);
   await expect(table.getByRole('cell').first()).toHaveText('Copper Works');
   await table.getByRole('button', { name: 'Employees' }).click();
   await expect(table.getByRole('cell')).toHaveText([
@@ -400,13 +404,18 @@ test('a table plugin shares its behavior but keeps separate settings for each ar
     '9',
     'Larch',
     '14',
+    'North Press',
+    '32',
+    'Copper Works',
+    '84',
+    'Beacon',
+    '120',
   ]);
-  await next.click();
   await guide.getByRole('button', { name: 'Contacts', exact: true }).click();
   await expect(search).toHaveValue('London');
   await expect(table.getByRole('columnheader').first()).toHaveAttribute('aria-sort', 'ascending');
   await guide.getByRole('button', { name: 'Companies', exact: true }).click();
-  await expect(guide.getByText('Page 2 of 2')).toBeVisible();
+  await expect(table.getByRole('cell').first()).toHaveText('Arrow');
 });
 
 test('Install keeps the current example, its input and the scroll position', async ({ page }) => {
