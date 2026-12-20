@@ -10,10 +10,9 @@ const handles = schema({
 });
 const { validators } = createSchemaBox({ handles }, {}).handles;
 
-const input = { name: "sam" };
-
-export const result = {
-  client: validators.client.safeParse(input).success,
-  checked: validators.clientChecked.safeParse(input).success,
-  server: validators.server.safeParse(input).success,
-};
+export const result = ["ab", "sam", "samantha"].map((name) => ({
+  name,
+  client: validators.client.safeParse({ name }).success,
+  checked: validators.clientChecked.safeParse({ name }).success,
+  server: validators.server.safeParse({ name }).success,
+}));

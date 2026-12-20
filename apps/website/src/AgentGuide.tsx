@@ -310,9 +310,9 @@ function AgentDecisions() {
 }
 
 const tablePluginExample = `type Row = Record<string, string | number>;
-const tablePlugin = createPlugin("table").methods(({ array }) => ({
-  table: array((thisArray: StateObject<Row[]>, columnKeys: string[], search: string, sortBy: string) => {
-    const rows = thisArray
+const tablePlugin = createPlugin("table").array({
+  table: (ctx: MethodContext<Row[]>, columnKeys: string[], search: string, sortBy: string) => {
+    const rows = ctx.state
       .$filter(row => columnKeys.some(key => String(row[key] ?? "").includes(search)))
       .$sort((a, b) => String(a[sortBy] ?? "").localeCompare(String(b[sortBy] ?? "")));
     return (
@@ -323,8 +323,8 @@ const tablePlugin = createPlugin("table").methods(({ array }) => ({
         ))}</tbody>
       </table>
     );
-  }),
-}));`;
+  },
+});`;
 
 const tableUsage = `function DirectoryTable({ list, search, sortBy }) {
   const { contacts, companies } = useCogsState("workspace");
@@ -341,8 +341,8 @@ function PluginGuide() {
           <div className="cb-rule-head">
             <h3>One table plugin</h3>
             <p>
-              <code>array()</code> puts <code>$table()</code> on State arrays. State supplies{" "}
-              <code>thisArray</code>. The call supplies the column keys, search text, and sort key.
+              <code>.array()</code> puts <code>$table()</code> on State arrays. State supplies{" "}
+              <code>ctx.state</code>. The call supplies the column keys, search text, and sort key.
             </p>
           </div>
           <Code file="plugin.tsx" source={tablePluginExample} selected={3} />

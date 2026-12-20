@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ReactNode, RefObject } from 'react';
-import { StateObject, UpdateTypeDetail } from './CogsState.js';
+import { StateObject, UpdateType, UpdateTypeDetail } from './CogsState.js';
 import {
   getGlobalStore,
   getAllFieldElements,
@@ -10,21 +10,19 @@ import { ClientActivityEvent } from './pluginStore.js';
 
 type Prettify<T> = { [K in keyof T]: T[K] } & {};
 
-export type ChainMethodTarget =
-  | 'any'
-  | 'array'
-  | 'object'
-  | 'primitive'
-  | 'boolean';
-
-export type ChainMethodContext<TOptions = any, THookReturn = any> = {
+export type ChainMethodContext<
+  TOptions = any,
+  THookReturn = any,
+  TValue = any,
+> = {
+  state: StateObject<TValue>;
   stateKey: string;
   path: string[];
   pluginName: string;
   options: TOptions | undefined;
   hookData?: THookReturn;
-  $get: () => any;
-  $update: (payload: any) => { synced: () => void };
+  $get: () => TValue;
+  $update: UpdateType<TValue>;
   $applyOperation: (operation: any, metaData?: Record<string, any>) => void;
   getFieldMetaData: () => any;
   setFieldMetaData: (data: Record<string, any>) => void;
@@ -36,58 +34,272 @@ export type ChainMethodContext<TOptions = any, THookReturn = any> = {
   setFieldDisabled: (disabled: boolean) => void;
 };
 
-export type ChainMethodHandler<TReceiver = ChainMethodContext<any, any>> = (
-  receiver: TReceiver,
+/** Shorthand for handlers that require a particular node shape. */
+export type MethodContext<TValue> = ChainMethodContext<any, any, TValue>;
+
+type TargetValues = {
+  field: any;
+  root: any;
+  object: object;
+  array: unknown[];
+  primitive: string | number | boolean | bigint | symbol | null | undefined;
+  string: string;
+  number: number;
+  boolean: boolean;
+};
+
+const methodTargets = [
+  'root',
+  'field',
+  'object',
+  'array',
+  'primitive',
+  'string',
+  'number',
+  'boolean',
+] as const satisfies readonly (keyof TargetValues)[];
+export type ChainMethodTarget = (typeof methodTargets)[number];
+export type ChainMethodHandler<TContext = ChainMethodContext> = (
+  ctx: TContext,
   ...args: any[]
 ) => any;
 
-export type ChainMethodDefinition<
-  THandler extends ChainMethodHandler<any> = ChainMethodHandler,
-  TTarget extends ChainMethodTarget = ChainMethodTarget,
-> = {
-  target: TTarget;
-  pathPattern?: string[];
-  handler: THandler;
+// The proxy handles these names before checking plugin methods.
+const builtInMethods = [
+  '$derive',
+  '$get',
+  '_applyUpdate',
+  '_componentId',
+  '_getEffectiveSetState',
+  '_index',
+  '_initialState',
+  '_path',
+  '_rebuildStateShape',
+  '_stateKey',
+  'addPluginMetaData',
+  'addZodValidation',
+  'applyJsonPatch',
+  'applyOperation',
+  'clearSelected',
+  'clearValidation',
+  'clearZodValidationPaths',
+  'cut',
+  'cutByValue',
+  'cutSelected',
+  'cutThis',
+  'derive',
+  'filter',
+  'find',
+  'findWith',
+  'formElement',
+  'formInput',
+  'get',
+  'getComponents',
+  'getLocalStorage',
+  'getPluginContext',
+  'getPluginMetaData',
+  'getSelected',
+  'getSelectedIndex',
+  'index',
+  'initializeAndMergeShadowState',
+  'inputProps',
+  'insert',
+  'insertMany',
+  'isSelected',
+  'isolate',
+  'last',
+  'list',
+  'map',
+  'middleware',
+  'removePluginMetaData',
+  'removeStorage',
+  'removeValidation',
+  'revertToInitialState',
+  'setOptions',
+  'setRaw',
+  'setSelected',
+  'setValidation',
+  'showValidationErrors',
+  'sort',
+  'stateFlattenOn',
+  'toggle',
+  'toggleByValue',
+  'toggleSelected',
+  'uniqueInsert',
+  'update',
+  'updateInitialState',
+  'validate',
+  'validationErrors',
+  'validationWrapper',
+] as const;
+type ReservedMethod = (typeof builtInMethods)[number];
+const reservedMethods = new Set<string>(builtInMethods);
+
+// The contextual signature types inline callbacks. Check each inferred signature
+// separately so an author can narrow the row type without losing those hints.
+type Handlers<Value, O, H> = Record<
+  string,
+  ChainMethodHandler<ChainMethodContext<O, H, Value>> | CallableFunction
+>;
+
+type MethodMap = Record<string, CallableFunction>;
+type ScopedTarget = Exclude<ChainMethodTarget, 'root'>;
+type ScopedMethods = {
+  path: string[];
+  target: ScopedTarget;
+  methods: MethodMap;
+};
+export type ChainMethodDefinitions = {
+  groups?: Partial<Record<ChainMethodTarget, MethodMap>>;
+  paths?: ScopedMethods[];
 };
 
-export type ChainMethodDefinitions = Record<string, ChainMethodDefinition<any>>;
+type RequiredValue<C, Fallback> = C extends { $get(): infer V }
+  ? V
+  : C extends { state: { $get(): infer V } }
+    ? V
+    : Fallback;
 
-type ChainMethodCallable<THandler> = THandler extends (
-  ctx: any,
-  ...args: infer TArgs
-) => infer TReturn
-  ? (...args: TArgs) => TReturn
+type ValidHandler<F, Value, O, H> = F extends (
+  ctx: infer C,
+  ...args: any[]
+) => any
+  ? RequiredValue<C, Value> extends infer V
+    ? [V] extends [Value]
+      ? ChainMethodContext<O, H, V> extends C
+        ? unknown
+        : never
+      : never
+    : never
   : never;
 
-type LiteralStringKeys<T> = string extends keyof T
+type CheckMethods<M, Value, O, H> = {
+  [K in keyof M]: K extends ReservedMethod
+    ? never
+    : ValidHandler<M[K], Value, O, H>;
+};
+
+// A plugin may provide several slices with different keys. Select across all
+// branches, keeping only the values from branches containing the selected key.
+type Keys<T> = T extends object ? keyof T & string : never;
+type Child<T, K> = T extends unknown
+  ? K extends keyof T
+    ? T[K]
+    : never
+  : never;
+type Item<T> = T extends unknown[]
+  ? T[number]
+  : T extends object
+    ? T[keyof T]
+    : never;
+declare const selection: unique symbol;
+type Selection<T, P extends string[]> = { [selection]: { value: T; path: P } };
+export type MethodPath<T, P extends string[] = []> = Selection<T, P> & {
+  [K in Keys<Exclude<T, unknown[]>>]-?: MethodPath<Child<T, K>, [...P, K]>;
+} & ([Item<T>] extends [never]
+    ? {}
+    : { $: MethodPath<Item<T>, [...P, string]> });
+
+type SelectorRoot<T> = keyof T extends never
+  ? MethodPath<unknown>
+  : MethodPath<T[keyof T]>;
+type PathSelector<T, S> = { select(state: SelectorRoot<T>): S }['select'];
+type SelectedPath<S extends Selection<unknown, string[]>> =
+  number extends S[typeof selection]['path']['length']
+    ? never
+    : S[typeof selection]['path'];
+type ScopedValue<
+  S extends Selection<unknown, string[]>,
+  K extends ScopedTarget,
+> = unknown extends S[typeof selection]['value']
+  ? TargetValues[K]
+  : K extends 'object'
+    ? Exclude<Extract<S[typeof selection]['value'], object>, unknown[]>
+    : Extract<S[typeof selection]['value'], TargetValues[K]>;
+type WithPath<
+  M,
+  S extends Selection<unknown, string[]>,
+  K extends ScopedTarget,
+  F,
+> = Omit<M, 'paths'> & {
+  paths: [
+    ...(M extends { paths: infer P extends ScopedMethods[] } ? P : []),
+    { path: SelectedPath<S>; target: K; methods: F },
+  ];
+};
+
+type Override<A, B> = Omit<A, keyof B> & B;
+type Group<G, K> = K extends keyof G ? G[K] : {};
+type ValueTarget<T> = [T] extends [never]
   ? never
-  : Extract<keyof T, string>;
+  : [T] extends [unknown[]]
+    ? 'array'
+    : [T] extends [object]
+      ? 'object'
+      : [T] extends [string]
+        ? 'string'
+        : [T] extends [number]
+          ? 'number'
+          : [T] extends [boolean]
+            ? 'boolean'
+            : never;
 
-type ArrayMethodMatches<TMethod, TValue> =
-  TMethod extends ChainMethodDefinition<infer THandler, 'array'>
-    ? [NonNullable<TValue>] extends [never]
-      ? false
-      : [NonNullable<TValue>] extends [unknown[]]
-        ? Parameters<THandler>[0] extends { $get(): infer TArray }
-          ? [NonNullable<TValue>] extends [TArray]
-            ? true
-            : false
-          : true
-        : false
-    : true;
+type MatchingTarget<T> =
+  | 'field'
+  | ValueTarget<T>
+  | ([T] extends [TargetValues['primitive']] ? 'primitive' : never);
+type GroupMethods<G, T, P extends string[]> = Override<
+  Override<
+    Override<
+      Group<G, 'field'>,
+      [T] extends [TargetValues['primitive']] ? Group<G, 'primitive'> : {}
+    >,
+    [ValueTarget<T>] extends [never] ? {} : Group<G, ValueTarget<T>>
+  >,
+  P extends [] ? Group<G, 'root'> : {}
+>;
 
-export type ChainMethodCallables<TMethods, TValue = any> = {
+type PathMethods<Paths, T, P extends string[], Acc = {}> = Paths extends [
+  infer Head extends ScopedMethods,
+  ...infer Rest,
+]
+  ? PathMethods<
+      Rest,
+      T,
+      P,
+      P extends Head['path']
+        ? Head['target'] extends MatchingTarget<T>
+          ? Override<Acc, Head['methods']>
+          : Acc
+        : Acc
+    >
+  : Acc;
+
+type CallableMethods<M, T> = {
   [
-    K in LiteralStringKeys<TMethods> as ArrayMethodMatches<
-      TMethods[K],
-      TValue
-    > extends true
-      ? `$${K}`
-      : never
-  ]: TMethods[K] extends ChainMethodDefinition<infer TFn>
-    ? ChainMethodCallable<TFn>
+    K in keyof M & string as K extends ReservedMethod
+      ? never
+      : M[K] extends (ctx: infer C, ...args: any[]) => any
+        ? [T] extends [RequiredValue<C, unknown>]
+          ? `$${K}`
+          : never
+        : never
+  ]: M[K] extends (ctx: any, ...args: infer A) => infer R
+    ? (...args: A) => R
     : never;
 };
+
+export type ChainMethodCallables<
+  M,
+  T = any,
+  P extends string[] = [],
+> = CallableMethods<
+  Override<
+    M extends { groups: infer G } ? GroupMethods<G, T, P> : {},
+    M extends { paths: infer Paths } ? PathMethods<Paths, T, P> : {}
+  >,
+  T
+>;
 
 export type KeyedTypes<TMap extends Record<string, any>> = {
   __key: 'keyed';
@@ -497,94 +709,36 @@ type ZodObjOutput<T extends z.ZodObject<any>> = {
 type OutputOf<T extends z.ZodTypeAny> =
   T extends z.ZodObject<any> ? Prettify<ZodObjOutput<T>> : z.output<T>;
 
-type MethodFactory = <TArgs extends any[], TReturn>(
-  handler: (ctx: ChainMethodContext<any, any>, ...args: TArgs) => TReturn
-) => ChainMethodDefinition<
-  (ctx: ChainMethodContext<any, any>, ...args: TArgs) => TReturn
->;
-
-type ArrayMethodFactory = <
-  TArgs extends any[],
-  TReturn,
-  TArray extends { $get(): unknown[] } = StateObject<unknown[]>,
->(
-  handler: (state: TArray, ...args: TArgs) => TReturn
-) => ChainMethodDefinition<(state: TArray, ...args: TArgs) => TReturn, 'array'>;
-
-type PathMethodFactory = MethodFactory & {
-  array: ArrayMethodFactory;
-  object: MethodFactory;
-  primitive: MethodFactory;
-  boolean: MethodFactory;
-  field: MethodFactory;
-};
-
-type MethodsBuilderParams = {
-  path: (selector: (state: any) => any) => PathMethodFactory;
-  array: ArrayMethodFactory;
-  object: MethodFactory;
-  primitive: MethodFactory;
-  boolean: MethodFactory;
-  field: MethodFactory;
-};
-
-const createMethodDefinition =
-  (target: ChainMethodTarget, pathPattern?: string[]): MethodFactory =>
-  (handler) => ({
-    target,
-    pathPattern,
-    handler,
-  });
-
-const createArrayMethodDefinition =
-  (pathPattern?: string[]): ArrayMethodFactory =>
-  (handler) => ({ target: 'array', pathPattern, handler });
-
-const createPathRecorder = () => {
-  const path: string[] = [];
-
-  const recorder = new Proxy(
-    {},
-    {
-      get(_target, prop) {
-        if (typeof prop !== 'string') return recorder;
-        if (prop === 'then') return undefined;
-        path.push(prop === '$' ? '*' : prop);
-        return recorder;
-      },
+function checkMethodNames(methods: MethodMap) {
+  for (const name of Object.keys(methods)) {
+    if (typeof methods[name] !== 'function')
+      throw new TypeError(`Expected a handler for ${name}`);
+    if (reservedMethods.has(name)) {
+      throw new TypeError(
+        `Plugin method $${name} conflicts with a built-in State method`
+      );
     }
-  );
+  }
+}
 
-  return { recorder, path };
-};
+function readMethodPath(selector: (state: any) => unknown): string[] {
+  const paths = new WeakMap<object, string[]>();
+  function node(path: string[]): object {
+    const proxy = new Proxy(
+      {},
+      {
+        get: (_, key) =>
+          typeof key === 'string' ? node([...path, key]) : undefined,
+      }
+    );
+    paths.set(proxy, path);
+    return proxy;
+  }
+  const path = paths.get(selector(node([])) as object);
+  if (!path) throw new TypeError('A method selector must return a state path');
+  return path;
+}
 
-const createMethodsBuilderParams = (): MethodsBuilderParams => {
-  const path = (selector: (state: any) => any): PathMethodFactory => {
-    const { recorder, path: pathPattern } = createPathRecorder();
-    selector(recorder);
-
-    const base = createMethodDefinition(
-      'any',
-      pathPattern
-    ) as PathMethodFactory;
-    base.array = createArrayMethodDefinition(pathPattern);
-    base.object = createMethodDefinition('object', pathPattern);
-    base.primitive = createMethodDefinition('primitive', pathPattern);
-    base.boolean = createMethodDefinition('boolean', pathPattern);
-    base.field = createMethodDefinition('any', pathPattern);
-
-    return base;
-  };
-
-  return {
-    path,
-    array: createArrayMethodDefinition(),
-    object: createMethodDefinition('object'),
-    primitive: createMethodDefinition('primitive'),
-    boolean: createMethodDefinition('boolean'),
-    field: createMethodDefinition('any'),
-  };
-};
 // --- EXTRACTED BUILDER TYPES (Solves TS7056 Serialization Error) ---
 
 export type PluginTransformFn<
@@ -749,29 +903,81 @@ export type CogsPluginBuilder<
           HasInitialState,
           TInitialState
         >;
-      }) &
-  (HasMethods extends true
-    ? {}
-    : {
-        methods<TNextMethods extends ChainMethodDefinitions>(
-          fn: (helpers: MethodsBuilderParams) => TNextMethods
-        ): CogsPluginBuilder<
-          TName,
-          TOptions,
-          TPluginMetaData,
-          TFieldMetaData,
-          THookReturn,
-          TNextMethods,
-          HasTransform,
-          HasUpdate,
-          HasFormUpdate,
-          true,
-          HasWrapper,
-          HasInitialState,
-          TInitialState
-        >;
-      }) &
-  (HasWrapper extends true
+      }) & {
+    at<
+      S extends Selection<unknown, string[]>,
+      F extends Handlers<ScopedValue<S, 'field'>, TOptions, THookReturn>,
+    >(
+      selector: PathSelector<TInitialState, S>,
+
+      methods: F &
+        NoInfer<CheckMethods<F, ScopedValue<S, 'field'>, TOptions, THookReturn>>
+    ): CogsPluginBuilder<
+      TName,
+      TOptions,
+      TPluginMetaData,
+      TFieldMetaData,
+      THookReturn,
+      WithPath<TChainMethods, S, 'field', F>,
+      HasTransform,
+      HasUpdate,
+      HasFormUpdate,
+      HasMethods,
+      HasWrapper,
+      HasInitialState,
+      TInitialState
+    >;
+    at<
+      S extends Selection<unknown, string[]>,
+      K extends ScopedTarget,
+      F extends Handlers<ScopedValue<S, K>, TOptions, THookReturn>,
+    >(
+      selector: PathSelector<TInitialState, S>,
+      target: K & ([ScopedValue<S, K>] extends [never] ? never : unknown),
+      methods: F &
+        NoInfer<CheckMethods<F, ScopedValue<S, K>, TOptions, THookReturn>>
+    ): CogsPluginBuilder<
+      TName,
+      TOptions,
+      TPluginMetaData,
+      TFieldMetaData,
+      THookReturn,
+      WithPath<TChainMethods, S, K, F>,
+      HasTransform,
+      HasUpdate,
+      HasFormUpdate,
+      HasMethods,
+      HasWrapper,
+      HasInitialState,
+      TInitialState
+    >;
+  } & {
+    [
+      K in Exclude<
+        ChainMethodTarget,
+        HasMethods extends true
+          ? keyof NonNullable<TChainMethods['groups']>
+          : never
+      >
+    ]: <F extends Handlers<TargetValues[K], TOptions, THookReturn>>(
+      handlers: F &
+        NoInfer<CheckMethods<F, TargetValues[K], TOptions, THookReturn>>
+    ) => CogsPluginBuilder<
+      TName,
+      TOptions,
+      TPluginMetaData,
+      TFieldMetaData,
+      THookReturn,
+      TChainMethods & { groups: Record<K, F> },
+      HasTransform,
+      HasUpdate,
+      HasFormUpdate,
+      true,
+      HasWrapper,
+      HasInitialState,
+      TInitialState
+    >;
+  } & (HasWrapper extends true
     ? {}
     : {
         formWrapper(
@@ -1152,32 +1358,46 @@ export function createPluginContext<
             wrapperFn
           );
       }
-      if (!chainMethods) {
-        (methods as any).methods = <
-          TNextMethods extends ChainMethodDefinitions,
-        >(
-          fn: (helpers: MethodsBuilderParams) => TNextMethods
-        ) =>
-          createBuilder<
-            THookReturn,
-            TNextMethods,
-            HasTransform,
-            HasUpdate,
-            HasFormUpdate,
-            true,
-            HasWrapper,
-            HasInitialState,
-            TInitialState
-          >(
-            hookFn,
-            transformFn,
-            updateHandler,
-            formUpdateHandler,
-            fn(createMethodsBuilderParams()),
-            initialStateFn,
-            wrapperFn
-          );
+      const withMethods = (definitions: ChainMethodDefinitions) =>
+        createBuilder(
+          hookFn,
+          transformFn,
+          updateHandler,
+          formUpdateHandler,
+          definitions,
+          initialStateFn,
+          wrapperFn
+        );
+
+      for (const target of methodTargets) {
+        if (chainMethods?.groups?.[target]) continue;
+        (methods as any)[target] = (handlers: MethodMap) => {
+          checkMethodNames(handlers);
+          return withMethods({
+            ...chainMethods,
+            groups: { ...chainMethods?.groups, [target]: handlers },
+          });
+        };
       }
+      (methods as any).at = (
+        selector: (state: any) => unknown,
+        targetOrMethods: ScopedTarget | MethodMap,
+        handlers?: MethodMap
+      ) => {
+        const target =
+          typeof targetOrMethods === 'string' ? targetOrMethods : 'field';
+        const scoped =
+          typeof targetOrMethods === 'string' ? handlers! : targetOrMethods;
+        checkMethodNames(scoped);
+        const path = readMethodPath(selector);
+        return withMethods({
+          ...chainMethods,
+          paths: [
+            ...(chainMethods?.paths ?? []),
+            { path, target, methods: scoped },
+          ],
+        });
+      };
       if (!initialStateFn) {
         (methods as any).initialState = <
           TNewState extends Record<string, unknown>,

@@ -2,7 +2,7 @@
 
 Plugins let you extend cogsbox-state without changing the core library. Use them when you want reusable behaviour — validation, uploads, default state, field wrappers, analytics — that plugs into the state lifecycle.
 
-This guide shows how to build and wire up plugins. For chain method helpers (`path`, `array`, etc.), see the **Plugin Chain Methods** section in [README.md](./README.md).
+This guide shows how to build and wire up plugins. For method targets and path selectors, see the **Plugin Chain Methods** section in [README.md](./README.md).
 
 ---
 
@@ -31,7 +31,7 @@ export const scalePlugin = createPlugin('scale')
   });
 ```
 
-You can chain any of these (in any order, each once):
+These hooks and method builders are available on a plugin.
 
 | Method | Use when… |
 |--------|-----------|
@@ -41,7 +41,10 @@ You can chain any of these (in any order, each once):
 | `.onUpdate()` | You want to react to every state write |
 | `.onFormUpdate()` | You want to react to focus/blur/input on form fields |
 | `.formWrapper()` | You want to wrap rendered form elements |
-| `.methods()` | You want custom chain methods on state nodes |
+| `.root()`, `.field()` | Add methods to the slice root or to every node |
+| `.array()`, `.object()` | Add methods to arrays or objects |
+| `.primitive()`, `.string()`, `.number()`, `.boolean()` | Add methods to primitive values |
+| `.at()` | You want to scope methods to a path (repeatable) |
 
 Options and metadata schemas are optional — skip them for plugins that don't need config.
 
@@ -250,25 +253,35 @@ setCogsOptionsByKey('myForm', {
 
 ### Add chain methods
 
-Use `.methods()` to attach actions to state nodes. See [README.md](./README.md#plugin-chain-methods) for the full `path` / `array` / `object` API.
+Chain targets in any order. Each target can appear once. Add as many path-specific
+handlers as needed with `.at()`. See [Plugin Chain Methods](./README.md#plugin-chain-methods)
+for target priority and typed selectors.
 
 ```ts
-const s3Plugin = createPlugin('s3')
-  .methods(({ array }) => ({
-    uploadAll: array(async (files, bucket: string) => {
-      await uploadMany(files.$get(), bucket);
-    }),
-  }));
+const media = createPlugin('media')
+  .initialState(() => ({ library: { images: ['cover.png'], title: 'Album' } }))
+  .array({ count: ctx => ctx.state.$get().length })
+  .string({ trim: ctx => ctx.$update(ctx.$get().trim()) })
+  .at(s => s.images.$, {
+    rename: (ctx, name: string) => ctx.$update(name),
+  });
 
-// Real state fields win over plugin methods with the same name
+// In a component using the registered plugin
+const library = useCogsState('library');
+library.images.$count();
+library.images.$index(0).$rename('front.png');
 ```
 
-An `array(...)` or `path(...).array(...)` handler receives the State array
-itself. It can use `$filter()`, `$sort()`, and `$list()` on the caller's current
-view. For plugin options or field metadata, call
-`files.$getPluginContext('s3')` on that same array. Declare the first argument
-as `StateObject<Row[]>` when a method requires a specific row shape. The
-remaining arguments become the public `$method(...)` arguments.
+### Migrating existing methods
+
+Move `table: array(table)` into `.array({ table })`. All handlers
+receive a `ChainMethodContext` first. Handlers that already use `ctx.$get()`,
+`ctx.$update()` or metadata helpers can keep using them. If your array handler
+previously took a proxy, read it from `ctx.state` instead. Replace
+`path(selector)(handler)` with `.at(selector, { methodName: handler })`. For
+`path(selector).array(handler)`, use `.at(selector, 'array', { methodName: handler })`
+to retain the runtime array check. Type the selector with `MethodPath<Slice>`
+when no `.initialState()` is available for inference.
 
 ---
 
@@ -301,4 +314,4 @@ const { createPlugin } = createPluginContext({
 | Log/sync on every write | `.onUpdate()` |
 | Validate on blur/input | `.onFormUpdate()` |
 | Custom field UI | `.formWrapper()` or `formElements` option |
-| Custom actions on state (`state.items.upload()`) | `.methods()` |
+| Custom actions on state (`state.items.$upload()`) | `.array()`, `.object()` or `.at()` |

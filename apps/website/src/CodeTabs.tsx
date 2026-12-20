@@ -1,41 +1,30 @@
 import { useId, useState } from "react";
+import { TabList } from "./TabList";
 import { WalkthroughCode } from "./WalkthroughCode";
 
-type TabFile = { file: string; source: string; match?: RegExp };
-type Props = { files: TabFile[]; initial?: number; label?: string };
-export function CodeTabs({ files, initial, label = "Client code" }: Props) {
+type Tab = { file: string; source: string; match?: RegExp; revealMatch?: boolean | RegExp };
+type Props = {
+  files: Tab[];
+  initial?: number;
+  label?: string;
+  selected?: number;
+  onSelect?: (index: number) => void;
+};
+export function CodeTabs({ files, initial, label = "Client code", selected, onSelect }: Props) {
   const id = useId();
-  const [active, setActive] = useState(initial ?? files.length - 1);
+  const [local, setLocal] = useState(initial ?? files.length - 1);
+  const active = selected ?? local;
+  const setActive = onSelect ?? setLocal;
   return (
     <section className="cb-code cb-usage" aria-label={label}>
-      <div className="cb-file-tabs" role="tablist" aria-label="Example files">
-        {files.map(({ file }, index) => (
-          <button
-            key={file}
-            type="button"
-            role="tab"
-            id={id + "-tab-" + index}
-            aria-controls={id + "-panel-" + index}
-            aria-selected={index === active}
-            tabIndex={index === active ? 0 : -1}
-            onClick={() => setActive(index)}
-            onKeyDown={(event) => {
-              const next = {
-                ArrowLeft: (index + files.length - 1) % files.length,
-                ArrowRight: (index + 1) % files.length,
-                Home: 0,
-                End: files.length - 1,
-              }[event.key];
-              if (next === undefined) return;
-              event.preventDefault();
-              setActive(next);
-              document.getElementById(id + "-tab-" + next)?.focus();
-            }}
-          >
-            {file}
-          </button>
-        ))}
-      </div>
+      <TabList
+        className="cb-file-tabs"
+        label="Example files"
+        id={id}
+        tabs={files.map(({ file }) => file)}
+        active={active}
+        onSelect={setActive}
+      />
       {files.map((code, index) => (
         <div
           key={code.file}

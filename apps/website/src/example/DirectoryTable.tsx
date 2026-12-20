@@ -1,8 +1,7 @@
 import { createCogsState } from "cogsbox-state";
-import { createTablePlugin } from "./plugin";
+import { tablePlugin } from "./plugin";
 import { workspace } from "./tableData";
 
-const tablePlugin = createTablePlugin({ paginate: false });
 const { useCogsState } = createCogsState({ workspace }, { plugins: [tablePlugin] });
 
 export function DirectoryTable({ list }: { list: "contacts" | "companies" }) {

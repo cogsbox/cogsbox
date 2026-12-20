@@ -9,6 +9,13 @@ export const Route = createFileRoute("/examples")({
   component: ExamplesPage,
 });
 
+const legacyExamples: Record<string, string> = {
+  rows: "relations",
+  box: "relations",
+  methods: "history",
+  metadata: "history",
+};
+
 function ExamplesPage() {
   const { example } = Route.useSearch();
   return (
@@ -34,7 +41,9 @@ function ExamplesPage() {
         </header>
         <main>
           <AdvancedExamples
-            selected={example === "rows" || example === "box" ? "relations" : example}
+            selected={
+              example && Object.hasOwn(legacyExamples, example) ? legacyExamples[example] : example
+            }
           />
         </main>
       </div>

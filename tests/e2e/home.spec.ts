@@ -375,7 +375,7 @@ test('a table plugin shares its behavior but keeps separate settings for each ar
   const source = guide.getByLabel('plugin.tsx');
   await expect(source.locator('.cb-code-type')).toContainText([
     'Row',
-    'StateObject<Row[]>',
+    'MethodContext<Row[]>',
     'string[]',
   ]);
   await expect(source).toContainText('.$filter(');

@@ -15,10 +15,10 @@ export default function Branches() {
           West
         </button>
       </div>
-      {inventory[branch].$table({
-        columns: ["item", "stock", "room"],
+      {inventory[branch].$table(["item", "stock", "room"], {
         filterBy: "room",
         customize: true,
+        pageSize: 3,
       })}
     </>
   );

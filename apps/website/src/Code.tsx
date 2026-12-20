@@ -35,16 +35,18 @@ export function Code({
   source,
   selected,
 }: {
-  file: string;
+  file?: string;
   source: string;
   selected?: number;
 }) {
   return (
     <div className={selected === undefined ? "cb-code" : "cb-code cb-focused"}>
-      <div className="cb-codehead">
-        <b>{file.endsWith("tsx") ? "TSX" : "TS"}</b>
-        {file}
-      </div>
+      {file && (
+        <div className="cb-codehead">
+          <b>{file.endsWith("tsx") ? "TSX" : "TS"}</b>
+          {file}
+        </div>
+      )}
       <pre aria-label={file}>
         {source.split("\n").map((line, i) =>
           selected === undefined ? (

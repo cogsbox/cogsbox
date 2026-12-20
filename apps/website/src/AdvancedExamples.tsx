@@ -1,16 +1,60 @@
 import { Link } from "@tanstack/react-router";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { PluginRunner } from "cogsbox-state";
 import { examples, libraries } from "./recipes";
 import { CodeTabs } from "./CodeTabs";
 import { ExampleNote } from "./ExampleNote";
 import { RelationsGuide } from "./RelationsGuide";
 import { Icon } from "./Icons";
+import { PluginGuide, PluginOverview } from "./PluginGuide";
+import { result as validationRows } from "./example/advanced/shape/Layers";
+
+function ValidationResults() {
+  return (
+    <div className="cb-validation-results">
+      <table className="cb-data-table" aria-label="Username validation">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Client</th>
+            <th scope="col">Checked</th>
+            <th scope="col">Server</th>
+          </tr>
+        </thead>
+        <tbody>
+          {validationRows.map(({ name, client, checked, server }) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>{client ? "Pass" : "Fail"}</td>
+              <td>{checked ? "Pass" : "Fail"}</td>
+              <td>{server ? "Pass" : "Fail"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function LiveExample({ children }: { children: ReactNode }) {
+  return (
+    <section className="cb-live" aria-label="Live example">
+      <h3>
+        <Icon name="client" size={20} />
+        Live example
+      </h3>
+      <div className="cb-recipe">
+        <PluginRunner>{children}</PluginRunner>
+      </div>
+    </section>
+  );
+}
 
 function showExample(slug: string, keepMenu = false) {
   const panel = document.querySelector<HTMLElement>(".cb-browser > .cb-lab");
   if (!panel) return;
-  const section = document.getElementById("relation-" + slug);
+  const section =
+    document.getElementById("relation-" + slug) ?? document.getElementById("plugin-" + slug);
   if (getComputedStyle(panel).overflowY === "auto") {
     panel.scrollTop = section?.offsetTop ?? 0;
   } else if (!keepMenu) {
@@ -30,12 +74,12 @@ export function AdvancedExamples({ selected }: { selected?: string }) {
   );
   const current = matches.includes(active) ? active : matches[0];
   const groups = [...new Set(matches.map((item) => item.group))];
-  const variants = examples.filter((item) => item.entry === current?.entry);
   const menu = useRef<HTMLElement>(null);
   const activeLink = useRef<HTMLAnchorElement>(null);
   const switchingLibrary = useRef(false);
   const filtering = terms.length > 0;
   const chapter = current && "walkthrough" in current && !filtering ? reading : "";
+  const hasChapters = (current?.plugin?.items.length ?? 0) > 1;
 
   useLayoutEffect(() => {
     if (!filtering) showExample(selected ?? "", !selected || switchingLibrary.current);
@@ -97,83 +141,91 @@ export function AdvancedExamples({ selected }: { selected?: string }) {
                 {group.items.map((entry) => {
                   const item = matches.find((match) => match.entry === entry);
                   if (!item) return null;
+                  const chapters =
+                    hasChapters && item.entry === current.entry
+                      ? matches.filter((match) => match.entry === item.entry)
+                      : [];
+                  const activeChapter =
+                    chapters.find(({ slug }) => slug === reading)?.slug ?? current.slug;
                   return (
-                    <Link
-                      key={item.id}
-                      ref={entry === current.entry ? activeLink : undefined}
-                      to="/examples"
-                      search={{ example: item.slug }}
-                      resetScroll={false}
-                      onClick={() => choose(item.slug)}
-                      data-selected={chapter ? item.slug === chapter : entry === current.entry}
-                    >
-                      {entry.title}
-                    </Link>
+                    <Fragment key={item.id}>
+                      <Link
+                        ref={entry === current.entry ? activeLink : undefined}
+                        to="/examples"
+                        search={{ example: item.slug }}
+                        resetScroll={false}
+                        onClick={() => choose(item.slug)}
+                        data-selected={chapter ? item.slug === chapter : entry === current.entry}
+                      >
+                        {entry.title}
+                      </Link>
+                      {chapters.length > 0 && (
+                        <ul
+                          className="cb-example-chapters"
+                          aria-label={item.plugin?.title + " chapters"}
+                        >
+                          {chapters.map((step) => (
+                            <li key={step.id}>
+                              <Link
+                                to="/examples"
+                                search={{ example: step.slug }}
+                                resetScroll={false}
+                                onClick={() => choose(step.slug)}
+                                data-reading={step.slug === activeChapter}
+                              >
+                                {step.title}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </Fragment>
                   );
                 })}
               </div>
             ))}
           </nav>
-          {"walkthrough" in current ? (
+          {"overview" in current ? (
+            <PluginOverview />
+          ) : "walkthrough" in current ? (
             <RelationsGuide target={terms.length ? "" : current.slug} onRead={setReading} />
+          ) : current.plugin ? (
+            <PluginGuide
+              key={current.plugin.title}
+              plugin={current.plugin}
+              target={current.id}
+              onRead={hasChapters && !filtering ? setReading : undefined}
+            />
           ) : (
             <div
               className="cb-lab"
-              data-lib={
-                current.plugin ? "plugin" : current.library.title === "Shape" ? "shape" : "state"
-              }
+              data-lib={current.library.title === "Shape" ? "shape" : "state"}
             >
               <header className="cb-instruction" aria-live="polite">
                 <h2>{current.entry.title}</h2>
-                {variants.length > 1 && (
-                  <nav aria-label={current.entry.title + " examples"} className="cb-variants">
-                    {variants.map((item) => (
-                      <Link
-                        key={item.id}
-                        to="/examples"
-                        search={{ example: item.slug }}
-                        resetScroll={false}
-                        onClick={() => choose(item.slug)}
-                        data-selected={current === item}
-                      >
-                        {item.title}
-                      </Link>
-                    ))}
-                  </nav>
-                )}
                 <ExampleNote>{current.note}</ExampleNote>
               </header>
               <div className="cb-state-example" key={current.id} data-schema={"result" in current}>
-                <CodeTabs
-                  files={current.files}
-                  initial={current.id === "Register" ? 1 : 0}
-                  label="Example code"
-                />
+                <CodeTabs files={current.files} initial={0} label="Example code" />
                 {"result" in current ? (
                   <section className="cb-live" aria-label="Schema result">
                     <h3>Result</h3>
-                    <pre>
-                      {JSON.stringify(
-                        typeof current.result === "function" ? current.result() : current.result,
-                        null,
-                        2,
-                      )}
-                    </pre>
+                    {current.id === "Layers" ? (
+                      <ValidationResults />
+                    ) : (
+                      <pre>
+                        {JSON.stringify(
+                          typeof current.result === "function" ? current.result() : current.result,
+                          null,
+                          2,
+                        )}
+                      </pre>
+                    )}
                   </section>
                 ) : (
-                  <section className="cb-live" aria-label="Live example">
-                    <h3>
-                      <Icon name="client" size={20} />
-                      Live example
-                    </h3>
-                    <div
-                      className={current.plugin?.layout === "table" ? "cb-table-demo" : "cb-recipe"}
-                    >
-                      <PluginRunner>
-                        <current.Demo />
-                      </PluginRunner>
-                    </div>
-                  </section>
+                  <LiveExample>
+                    <current.Demo />
+                  </LiveExample>
                 )}
               </div>
               <a className="cb-back-menu" href="#advanced">

@@ -37,7 +37,7 @@ function Tables({ stage }: { stage: Stage }) {
       {Object.entries(tables).map(([name, rows]) => {
         const keys = Object.keys(rows[0]!);
         return (
-          <table key={name}>
+          <table key={name} className="cb-data-table">
             <caption>{name}</caption>
             <thead>
               <tr>
@@ -185,7 +185,7 @@ export function RelationsGuide({
   return (
     <article
       ref={article}
-      className="cb-lab cb-relations"
+      className="cb-lab cb-relations cb-guide-copy cb-guide-chapters"
       data-lib="shape"
       aria-label={schemaRelations.title}
     >

@@ -82,8 +82,8 @@ describe('shapePlugin', () => {
       setFieldDisabled: () => undefined,
     };
 
-    const result = await plugin.chainMethods!.save.handler(ctx as any);
-    const status = plugin.chainMethods!.status.handler(ctx as any);
+    const result = await plugin.chainMethods!.groups.root.save(ctx as any);
+    const status = plugin.chainMethods!.groups.root.status(ctx as any);
 
     expect(result).toMatchObject({
       success: true,

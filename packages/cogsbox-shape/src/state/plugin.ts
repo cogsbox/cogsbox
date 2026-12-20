@@ -147,7 +147,7 @@ type ShapeMeta = Partial<ShapeStatus> & {
 };
 
 type ShapePluginOptions = {
-  logs?: boolean;
+  logs?: boolean | undefined;
 };
 
 type RuntimeShapePersistenceAdapter =
@@ -162,7 +162,7 @@ type ShapePersistenceContext<TEntry extends ShapeSchemaBoxEntry> = {
   entry: TEntry;
   id?: Record<string, unknown>;
   operation?: "insert" | "update";
-  options?: ShapePluginOptions;
+  options?: ShapePluginOptions | undefined;
   status: ShapeStatus;
 };
 
@@ -1131,17 +1131,17 @@ export function createShapePlugin<
         notifyShapeStatus(params.stateKey, []);
       }
     })
-    .methods((m) => ({
-      validateGroup: m.object(
-        (ctx, keys?: readonly string[]) =>
-          validateShapeKeys(entries, {
-            stateKey: ctx.stateKey,
-            path: ctx.path,
-            ...(keys && {keys}),
-            getState: ctx.$get,
-          }),
-      ),
-      status: m.object((ctx) => {
+    .object({
+      validateGroup: (ctx, keys?: readonly string[]) =>
+        validateShapeKeys(entries, {
+          stateKey: ctx.stateKey,
+          path: ctx.path,
+          ...(keys && { keys }),
+          getState: ctx.$get,
+        }),
+    })
+    .root({
+      status: (ctx) => {
         ctx.watchPluginMeta?.("status");
         const cacheKey = getCacheKey(ctx.stateKey, ctx.$get());
         return statusFromMeta(
@@ -1149,8 +1149,8 @@ export function createShapePlugin<
           cacheKey,
           ctx.getFieldMetaData() as ShapeMeta | undefined,
         );
-      }),
-      load: m.object(async (ctx) => {
+      },
+      load: async (ctx) => {
         const entry = entries[ctx.stateKey];
         const adapter = getAdapter(ctx.stateKey);
         if (!entry || !adapter?.load) {
@@ -1177,7 +1177,7 @@ export function createShapePlugin<
             path: ctx.path,
             value,
             entry,
-            ...(id && {id}),
+            ...(id && { id }),
             options: ctx.options,
             status,
           });
@@ -1200,8 +1200,8 @@ export function createShapePlugin<
           ctx.notifyPluginMeta?.("status");
           return { success: false, error, cacheKey };
         }
-      }),
-      save: m.object(async (ctx) => {
+      },
+      save: async (ctx) => {
         const entry = entries[ctx.stateKey];
         const adapter = getAdapter(ctx.stateKey);
         if (!entry || !adapter) {
@@ -1214,10 +1214,10 @@ export function createShapePlugin<
         const operation = entry.isClientRecord?.(value) ? "insert" : "update";
         const data =
           operation === "insert"
-            ? entry.transforms?.parseForDb?.(value) ?? value
-            : entry.transforms?.parsePatchForDb?.(value) ??
+            ? (entry.transforms?.parseForDb?.(value) ?? value)
+            : (entry.transforms?.parsePatchForDb?.(value) ??
               entry.transforms?.parseForDb?.(value) ??
-              value;
+              value);
         const status = statusFromMeta(ctx.stateKey, cacheKey, meta);
 
         ctx.setFieldMetaData({
@@ -1248,9 +1248,7 @@ export function createShapePlugin<
                 : await adapter.update?.(baseCtx as any);
 
           if (saved === undefined) {
-            throw new Error(
-              `No ${operation} handler returned data for ${ctx.stateKey}`,
-            );
+            throw new Error(`No ${operation} handler returned data for ${ctx.stateKey}`);
           }
 
           const nextState = normaliseFromServer(entry, saved);
@@ -1271,8 +1269,8 @@ export function createShapePlugin<
           ctx.notifyPluginMeta?.("status");
           return { success: false, error, operation, cacheKey };
         }
-      }),
-      revert: m.object((ctx) => {
+      },
+      revert: (ctx) => {
         const meta = (ctx.getFieldMetaData() ?? {}) as ShapeMeta;
         const baseline = meta.baseline;
         if (baseline === undefined) {
@@ -1287,6 +1285,6 @@ export function createShapePlugin<
         ctx.$update(baseline);
         ctx.notifyPluginMeta?.("status");
         return { success: true, data: baseline };
-      }),
-    }));
+      },
+    });
 }

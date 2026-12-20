@@ -4,6 +4,8 @@ import { pluginStore } from './pluginStore.js';
 import {
   type ChainMethodCallables,
   type ChainMethodContext,
+  type ChainMethodDefinitions,
+  type ChainMethodTarget,
   type CogsPlugin,
 } from './plugins.js';
 import {
@@ -168,6 +170,7 @@ export type EndType<
   T,
   TPlugins extends readonly CogsPlugin<any, any, any, any, any, any, any>[] =
     [],
+  TPath extends string[] = [],
 > = {
   $getPluginMetaData: (pluginName: string) => Record<string, any>;
   $addPluginMetaData: (key: string, data: Record<string, any>) => void;
@@ -188,10 +191,12 @@ export type EndType<
   $_path: string[];
   $_stateKey: string;
   $isolate: {
-    (renderFn: (state: StateObject<T, TPlugins>) => ReactNode): JSX.Element;
+    (
+      renderFn: (state: StateObject<T, TPlugins, TPath>) => ReactNode
+    ): JSX.Element;
     (
       dependencies: readonly SignalDependency<any>[],
-      renderFn: (state: StateObject<T, TPlugins>) => ReactNode
+      renderFn: (state: StateObject<T, TPlugins, TPath>) => ReactNode
     ): JSX.Element;
   };
   $formElement: (
@@ -199,8 +204,8 @@ export type EndType<
     opts?: PerPathFormOptsType<T, TPlugins>
   ) => JSX.Element;
   $get: () => T;
-  $getPluginContext: (pluginName: string) => ChainMethodContext;
-  $derive: <R>(selector: (state: StateObject<T, TPlugins>) => R) => R;
+  $getPluginContext: (pluginName: string) => ChainMethodContext<any, any, T>;
+  $derive: <R>(selector: (state: StateObject<T, TPlugins, TPath>) => R) => R;
   $$get: () => JSX.Element;
   $$derive: {
     <R>(selector: (state: T) => R): JSX.Element;
@@ -249,11 +254,14 @@ export type ArrayElementState<
   TParentArray,
   TPlugins extends readonly CogsPlugin<any, any, any, any, any, any, any>[] =
     [],
-> = StateObject<TElement, TPlugins> & ArrayElementExtras<TParentArray>;
+  TPath extends string[] = [],
+> = StateObject<TElement, TPlugins, [...TPath, string]> &
+  ArrayElementExtras<TParentArray>;
 
 export type ArrayEndType<
   TShape extends unknown,
   TPlugins extends readonly CogsPlugin<any, any, any, any, any, any, any>[],
+  TPath extends string[] = [],
 > = {
   (): TShape;
   (newValue: TShape | ((prev: TShape) => TShape)): void;
@@ -262,13 +270,23 @@ export type ArrayEndType<
     key: K,
     value: Prettify<InferArrayElement<TShape>>[K]
   ) =>
-    | ArrayElementState<Prettify<InferArrayElement<TShape>>, TShape, TPlugins>
+    | ArrayElementState<
+        Prettify<InferArrayElement<TShape>>,
+        TShape,
+        TPlugins,
+        TPath
+      >
     | undefined;
 
   // Returns element WITH $cutThis
   $index: (
     index: number
-  ) => ArrayElementState<Prettify<InferArrayElement<TShape>>, TShape, TPlugins>;
+  ) => ArrayElementState<
+    Prettify<InferArrayElement<TShape>>,
+    TShape,
+    TPlugins,
+    TPath
+  >;
 
   $insert: InsertType<Prettify<InferArrayElement<TShape>>>;
   $insertMany: (payload: InferArrayElement<TShape>[]) => void;
@@ -283,7 +301,7 @@ export type ArrayEndType<
       a: Prettify<InferArrayElement<TShape>>,
       b: Prettify<InferArrayElement<TShape>>
     ) => number
-  ) => StateObject<TShape, TPlugins>;
+  ) => StateObject<TShape, TPlugins, TPath>;
 
   // Callback receives element WITH $cutThis
   $list: (
@@ -291,10 +309,11 @@ export type ArrayEndType<
       setter: ArrayElementState<
         Prettify<InferArrayElement<TShape>>,
         TShape,
-        TPlugins
+        TPlugins,
+        TPath
       >,
       index: number,
-      arraySetter: StateObject<TShape, TPlugins>
+      arraySetter: StateObject<TShape, TPlugins, TPath>
     ) => void
   ) => any;
 
@@ -303,10 +322,11 @@ export type ArrayEndType<
       setter: ArrayElementState<
         Prettify<InferArrayElement<TShape>>,
         TShape,
-        TPlugins
+        TPlugins,
+        TPath
       >,
       index: number,
-      arraySetter: StateObject<TShape, TPlugins>
+      arraySetter: StateObject<TShape, TPlugins, TPath>
     ) => U
   ) => U[];
 
@@ -314,7 +334,8 @@ export type ArrayEndType<
     field: K
   ) => StateObject<
     InferArrayElement<Prettify<InferArrayElement<TShape>>[K]>[],
-    TPlugins
+    TPlugins,
+    [...TPath, string, K & string]
   >;
 
   $uniqueInsert: (
@@ -330,7 +351,12 @@ export type ArrayEndType<
       index: number
     ) => boolean
   ) =>
-    | ArrayElementState<Prettify<InferArrayElement<TShape>>, TShape, TPlugins>
+    | ArrayElementState<
+        Prettify<InferArrayElement<TShape>>,
+        TShape,
+        TPlugins,
+        TPath
+      >
     | undefined;
 
   // Returns array StateObject (chainable)
@@ -339,11 +365,16 @@ export type ArrayEndType<
       value: Prettify<InferArrayElement<TShape>>,
       index: number
     ) => boolean
-  ) => StateObject<TShape, TPlugins>;
+  ) => StateObject<TShape, TPlugins, TPath>;
 
   // Returns element WITH $cutThis
   $getSelected: () =>
-    | ArrayElementState<Prettify<InferArrayElement<TShape>>, TShape, TPlugins>
+    | ArrayElementState<
+        Prettify<InferArrayElement<TShape>>,
+        TShape,
+        TPlugins,
+        TPath
+      >
     | undefined;
 
   $clearSelected: () => void;
@@ -351,30 +382,37 @@ export type ArrayEndType<
 
   // Returns element WITH $cutThis
   $last: () =>
-    | ArrayElementState<Prettify<InferArrayElement<TShape>>, TShape, TPlugins>
+    | ArrayElementState<
+        Prettify<InferArrayElement<TShape>>,
+        TShape,
+        TPlugins,
+        TPath
+      >
     | undefined;
-} & EndType<TShape, TPlugins>; // NO $cutThis on arrays themselves
+} & EndType<TShape, TPlugins, TPath>; // NO $cutThis on arrays themselves
 
 export type StateObject<
   T,
   TPlugins extends readonly CogsPlugin<any, any, any, any, any, any, any>[] =
     [],
+  TPath extends string[] = [],
 > = {
   (): T;
   (newValue: T | ((prev: T) => T)): void;
 } & (IsAny<T> extends true
   ? {}
   : [NonNullable<T>] extends [any[]] // <-- Wrap in brackets
-    ? ArrayEndType<T, TPlugins>
+    ? ArrayEndType<T, TPlugins, TPath>
     : [NonNullable<T>] extends [Record<string, unknown> | object] // <-- Wrap in brackets
       ? {
           [K in keyof NonNullable<T>]-?: StateObject<
             NonNullable<T>[K],
-            TPlugins
+            TPlugins,
+            [...TPath, K & string]
           >;
         }
       : {}) & // Fallback to {} since we intersect EndType below anyway
-  EndType<T, TPlugins> & {
+  EndType<T, TPlugins, TPath> & {
     $toggle: NonNullable<T> extends boolean ? () => void : never;
     $validate: {
       (): { success: boolean; data?: T; error?: any };
@@ -409,7 +447,7 @@ export type StateObject<
       }) => void
     ) => void;
     $getLocalStorage: (key: string) => LocalStorageData<T> | null;
-  } & PluginChainMethodCallables<TPlugins, T>;
+  } & PluginChainMethodCallables<TPlugins, T, TPath>;
 export type CogsUpdate<T extends unknown> = UpdateType<T>;
 
 type UnionToIntersection<T> = (
@@ -421,11 +459,24 @@ type UnionToIntersection<T> = (
 type PluginChainMethodCallables<
   TPlugins extends readonly CogsPlugin<any, any, any, any, any, any, any>[],
   TValue,
-> = UnionToIntersection<PluginChainMethodCallable<TPlugins[number], TValue>>;
+  TPath extends string[],
+> = TPlugins extends readonly [
+  infer First,
+  ...infer Rest extends readonly AnyCogsPlugin[],
+]
+  ? // Runtime lookup stops at the first plugin with a matching handler.
+    PluginChainMethodCallable<First, TValue, TPath> &
+      Omit<
+        PluginChainMethodCallables<Rest, TValue, TPath>,
+        keyof PluginChainMethodCallable<First, TValue, TPath>
+      >
+  : UnionToIntersection<
+      PluginChainMethodCallable<TPlugins[number], TValue, TPath>
+    >;
 
-type PluginChainMethodCallable<TPlugin, TValue> =
+type PluginChainMethodCallable<TPlugin, TValue, TPath extends string[]> =
   TPlugin extends CogsPlugin<any, any, any, any, any, infer TMethods>
-    ? ChainMethodCallables<TMethods, TValue>
+    ? ChainMethodCallables<TMethods, TValue, TPath>
     : {};
 
 type EffectiveSetStateArg<
@@ -1912,28 +1963,61 @@ function getScopedData(stateKey: string, path: string[], meta?: MetaData) {
   };
 }
 
-function pathMatchesPattern(path: string[], pattern?: string[]) {
-  if (!pattern) return true;
-  if (path.length !== pattern.length) return false;
-
-  return pattern.every((segment, index) => {
-    return segment === '*' || segment === path[index];
-  });
+function valueKind(value: unknown) {
+  if (Array.isArray(value)) return 'array';
+  if (value !== null && typeof value === 'object') return 'object';
+  const kind = typeof value;
+  return kind === 'string' || kind === 'number' || kind === 'boolean'
+    ? kind
+    : 'primitive';
 }
 
-function valueMatchesChainTarget(value: any, target: string) {
-  if (target === 'any') return true;
-  if (target === 'array') return Array.isArray(value);
-  if (target === 'boolean') return typeof value === 'boolean';
-  if (target === 'object') {
-    return value !== null && typeof value === 'object' && !Array.isArray(value);
+function matchesTarget(
+  target: ChainMethodTarget,
+  kind: ReturnType<typeof valueKind>
+) {
+  return (
+    target === 'field' ||
+    target === 'root' ||
+    target === kind ||
+    (target === 'primitive' && kind !== 'object' && kind !== 'array')
+  );
+}
+
+function resolveMethod(
+  defs: ChainMethodDefinitions,
+  name: string,
+  path: string[],
+  value: unknown
+) {
+  const { paths, groups } = defs;
+  const kind = valueKind(value);
+  if (paths) {
+    for (let i = paths.length - 1; i >= 0; i--) {
+      const scope = paths[i]!;
+      if (
+        Object.hasOwn(scope.methods, name) &&
+        matchesTarget(scope.target, kind) &&
+        scope.path.length === path.length &&
+        scope.path.every((key, index) => key === '$' || key === path[index])
+      ) {
+        return { handler: scope.methods[name]!, target: scope.target };
+      }
+    }
   }
-  if (target === 'primitive') {
-    return (
-      value === null || (typeof value !== 'object' && !Array.isArray(value))
-    );
-  }
-  return false;
+  if (!groups) return;
+  const lookup = (target: ChainMethodTarget) => {
+    const methods = groups[target];
+    if (methods && Object.hasOwn(methods, name)) {
+      return { handler: methods[name]!, target };
+    }
+  };
+  return (
+    (path.length === 0 ? lookup('root') : undefined) ??
+    lookup(kind) ??
+    (matchesTarget('primitive', kind) ? lookup('primitive') : undefined) ??
+    lookup('field')
+  );
 }
 
 function getFieldRefsForPath(stateKey: string, path: string[]) {
@@ -2055,17 +2139,35 @@ function createProxyHandler<
 
     const proxyTarget = () => {};
 
-    function getPluginContext(pluginName: string): ChainMethodContext {
+    function getPluginContext(
+      pluginName: string,
+      state: StateObject<any>,
+      target: ChainMethodTarget = 'field'
+    ): ChainMethodContext {
       const store = pluginStore.getState();
       return {
         stateKey,
         path,
         pluginName,
+        state,
         options: store.pluginOptions.get(stateKey)?.get(pluginName),
         hookData: store.getHookResult(stateKey, pluginName),
         $get: () => getScopedData(stateKey, path, meta).value,
         $update: (payload) => {
-          effectiveSetState(payload, path, { updateType: 'update' });
+          // Validate the result of a functional update as well as direct writes.
+          effectiveSetState(
+            (previous: T) => {
+              const next = isFunction(payload) ? payload(previous) : payload;
+              if (!matchesTarget(target, valueKind(next))) {
+                throw new TypeError(
+                  `Plugin ${pluginName} must update a ${target} target with a matching value`
+                );
+              }
+              return next;
+            },
+            path,
+            { updateType: 'update' }
+          );
           return { synced: () => {} };
         },
         $applyOperation: (operation: UpdateTypeDetail, metaData) => {
@@ -2154,7 +2256,8 @@ function createProxyHandler<
         if (typeof prop !== 'string') {
           return Reflect.get(target, prop);
         }
-        if (prop === '$getPluginContext') return getPluginContext;
+        if (prop === '$getPluginContext')
+          return (name: string) => getPluginContext(name, receiver);
         if (path.length === 0 && prop in rootLevelMethods) {
           return rootLevelMethods[prop as keyof typeof rootLevelMethods];
         }
@@ -2182,26 +2285,6 @@ function createProxyHandler<
             componentId: componentId!,
             meta,
           });
-        }
-        if (typeof prop === 'string' && prop.startsWith('$')) {
-          const methodName = prop.slice(1);
-          const { value } = getScopedData(stateKey, path, meta);
-          const registeredPlugins = pluginStore
-            .getState()
-            .getRegisteredPluginsForState(stateKey);
-          for (const plugin of registeredPlugins) {
-            const chainMethod = (plugin.chainMethods as any)?.[methodName];
-            if (!chainMethod) continue;
-            if (!pathMatchesPattern(path, chainMethod.pathPattern)) continue;
-            if (!valueMatchesChainTarget(value, chainMethod.target)) continue;
-
-            if (chainMethod.target === 'array') {
-              return (...args: any[]) => chainMethod.handler(receiver, ...args);
-            }
-
-            return (...args: any[]) =>
-              chainMethod.handler(getPluginContext(plugin.name), ...args);
-          }
         }
         if (prop === '$_rebuildStateShape') {
           return rebuildStateShape;
@@ -3508,6 +3591,29 @@ function createProxyHandler<
               />
             );
           };
+        }
+        // Built-in methods take precedence. Only resolve plugin methods on a miss.
+        if (prop.startsWith('$')) {
+          const methodName = prop.slice(1);
+          const { value } = getScopedData(stateKey, path, meta);
+          for (const plugin of pluginStore
+            .getState()
+            .getRegisteredPluginsForState(stateKey)) {
+            if (!plugin.chainMethods) continue;
+            const method = resolveMethod(
+              plugin.chainMethods,
+              methodName,
+              path,
+              value
+            );
+            if (method)
+              return (...args: any[]) =>
+                method.handler(
+                  getPluginContext(plugin.name, receiver, method.target),
+                  ...args
+                );
+          }
+          return undefined;
         }
         const nextPath = [...path, prop];
         return rebuildStateShape({

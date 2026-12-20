@@ -15,8 +15,6 @@ const sources = import.meta.glob<string>(
     "./example/advanced/shape/*.ts",
     "./example/schema.ts",
     "./example/plugin.tsx",
-    "./example/table.ts",
-    "./example/TableView.tsx",
   ],
   { eager: true, query: "?raw", import: "default" },
 );
@@ -49,54 +47,53 @@ function relation(
   return { id, title, note, api, walkthrough: true as const };
 }
 
-const implementation = ["plugin.tsx", "table.ts", "TableView.tsx"];
-const table = ["advanced/inventory.ts", ...implementation];
+const implementation = ["plugin.tsx"];
 const relations = ["advanced/relations.ts"];
 
-type Plugin = {
+export type Plugin = {
   title: string;
   items: ReturnType<typeof recipe>[];
-  layout?: "table";
+  demoClass: string;
 };
 
 const tablePlugin: Plugin = {
   title: "Table plugin",
-  layout: "table",
+  demoClass: "cb-table-demo",
   items: [
     recipe(
       "Register",
-      "Setup",
-      "This example starts with a list of products and their stock counts. Shape checks the rows before they go into State. Once the table plugin is registered, `$table()` turns that array into a searchable table. Pass it the columns you want to show.",
-      "createPluginContext · createPlugin · array · createSchemaBox · createCogsState · $table",
+      "Add a method to arrays",
+      "Define `table` once with `.array()` and you can call `$table()` on any list of products. State passes the list into the method for you.",
+      "array · $table · $filter · $sort · $list",
       implementation,
     ),
     recipe(
       "Columns",
-      "Column controls",
-      "Hide Stock, then show it again. The quantities are still there because the plugin saves the layout in the array’s metadata. The same settings let you move a column without editing any of the rows.",
+      "Pass options to the method",
+      "The same `$table()` method can show different columns on different screens. Each component passes its own column names and options.",
       "$table · reorder headers · visibility · pagination",
-      table,
+      implementation,
     ),
     recipe(
       "Facets",
-      "Combined filters",
-      "Choose Office, then search for “desk”. You’ll find the desk even if it was on another page. The plugin applies the room filter and search to the full list before dividing the results into pages.",
+      "Use State inside a method",
+      "`ctx.state` still has all the usual State methods. The plugin can call `$filter()` and `$sort()` directly on the list it receives.",
       "$table · filterBy · search",
-      table,
+      implementation,
     ),
     recipe(
       "Prices",
-      "Cell formatting",
-      "The lamp’s price is stored as `4900` cents and shown as $49.00. The `format` callback handles what appears in the cell. Sorting still compares the stored prices, so $49.00 comes before $125.00.",
+      "Return JSX from a method",
+      "A plugin method can return a React element. Here, `$table()` builds the rows and lets the component decide how to display each value.",
       "$table · labels · format · numeric sort",
-      table,
+      implementation,
     ),
     recipe(
       "Branches",
-      "Independent tables",
-      "The East and West stores use the same table plugin. Filter East, visit West and switch back. East remembers your search and column order because the settings are attached to its inventory array.",
+      "Store settings on each array",
+      "Both branches use the same plugin. Saving the settings in field metadata gives each array its own search and sort order without adding anything to the products.",
       "$table · watchPluginMeta · notifyPluginMeta",
-      table,
+      implementation,
     ),
   ],
 };
@@ -171,7 +168,7 @@ const fields = {
     shape(
       "Layers",
       "Validation layers",
-      "A username form can give quick feedback using `clientCheck` and apply a stricter rule on the server. The sample name “sam” clears the three-character client check. It fails the server’s five-character minimum when you try to save it.",
+      "All three names are strings, so they pass the basic client schema. `clientChecked` also runs the three-character minimum from `clientCheck`. The server requires five characters, so “sam” passes the form check but fails on save.",
       "clientCheck · server · validators · safeParse",
     ),
     shape(
@@ -208,7 +205,7 @@ const state = {
     recipe(
       "Basket",
       "Merge duplicates",
-      "Add a lamp twice. The basket should show two lamps on one line. `$uniqueInsert` matches on the item name and calls your update function to increase the quantity. A product with a different name gets a new line.",
+      "The basket starts with one lamp. Click Add lamp once to see two lamps on the same line. `$uniqueInsert` matches the item name and calls your update function to increase the count. Click Add desk to create a new line.",
       "$uniqueInsert · $map · $cutThis",
     ),
     recipe(
@@ -220,7 +217,7 @@ const state = {
     recipe(
       "Lookup",
       "Find and edit",
-      "Enter ticket 101 or 102. `$findWith` returns the matching record in State, so the button can toggle `done` on that ticket directly. Try 103 to see how the demo handles a missing ticket.",
+      "Click the title of ticket 101 and watch `done` change in the list below. `$findWith` gives you the record in State, so `ticket.done.$toggle()` edits the original ticket. Enter 102 to edit the other ticket or 103 to see what happens when there’s no match.",
       "$findWith · $toggle · $get",
     ),
     recipe(
@@ -238,7 +235,7 @@ const state = {
     recipe(
       "Isolate",
       "Isolated rendering",
-      'A scoreboard can update the home score without rendering the away score again. Each `$isolate` block reads one value, and `reactiveType: "none"` keeps the parent out of those updates.',
+      'Click Home +1 and watch the render counts. Only Home should render again. Each `$isolate` block tracks the field it reads with `$get()`. Setting `reactiveType: "none"` keeps the parent from rendering again when `$update()` changes a score.',
       "$isolate · reactiveType",
     ),
   ],
@@ -249,7 +246,7 @@ const integration = {
     recipe(
       "Roster",
       "Editable relations",
-      "A team roster form needs an input for each member. Configure `createShapePlugin` to include the `members` relation and it starts the form with the nested defaults. `$formElement` edits each member’s name directly in that roster.",
+      "Edit a name and watch the matching member change in the roster data. In `relations.ts`, `count: 2` creates two default members. In `Roster.tsx`, `with: { members: true }` includes them in the form, and `$formElement` connects each input to its member’s name.",
       "createShapePlugin · createCogsState · defaults · $list · $formElement",
       relations,
     ),
@@ -267,37 +264,47 @@ const integration = {
     ),
   ],
 };
-const textPlugin: Plugin = {
-  title: "Text plugin",
+export const pluginOverview = {
+  id: "Plugins",
+  title: "Plugin overview",
+  overview: true as const,
+  note: "Each field in State has methods. For example, `lamps.$get()` reads the stock count and `lamps.$update(3)` sets it to three. A plugin lets you add your own methods, like `lamps.$adjust(-1)` to sell one lamp.",
+  api: "createPluginContext createPlugin PluginRunner root array object number string boolean primitive field at initialState transformState useHook onUpdate onFormUpdate hookData getFieldMetaData setFieldMetaData watchPluginMeta notifyPluginMeta options",
+};
+
+const historyPlugin: Plugin = {
+  title: "History plugin",
+  demoClass: "cb-recipe cb-plugin-demo",
   items: [
     recipe(
-      "Methods",
-      "URL slugs",
-      "If your editor turns titles into URL slugs, put the rule in a plugin. `$slugify()` turns “Shape & State!” into `shape-state` and writes it back to the field, so every editor can use the same rule.",
-      "createPluginContext · primitive · $slugify · custom methods",
+      "History",
+      "Give each field its own history",
+      "The plugin adds `$history()` to numeric fields. Each field keeps its own undo and redo history in metadata, so changing one stock count leaves the others alone.",
+      "createPluginContext number $history undo redo watchPluginMeta notifyPluginMeta getFieldMetaData setFieldMetaData",
     ),
   ],
 };
-const bookmarksPlugin: Plugin = {
-  title: "Bookmarks plugin",
+const draftPlugin: Plugin = {
+  title: "Draft plugin",
+  demoClass: "cb-recipe cb-plugin-demo",
   items: [
     recipe(
-      "Metadata",
-      "Pin a link",
-      "The bookmark has a name. The fact that you pinned it is a separate preference. `$pin` stores that preference in metadata, so the button updates and the record still contains only the name.",
-      "createPluginContext · object · watchPluginMeta · notifyPluginMeta · field metadata",
+      "Draft",
+      "Save and restore a state object",
+      "The plugin saves the order whenever it changes and restores it when the form opens. Components only need to update State. The plugin handles storage.",
+      "createPluginContext PluginRunner useHook onUpdate root sessionStorage autosave restore form $clearDraft",
     ),
   ],
 };
 
 const plugins = {
   title: "Plugins",
-  items: [tablePlugin, textPlugin, bookmarksPlugin],
+  items: [pluginOverview, tablePlugin, historyPlugin, draftPlugin],
 };
 
 export const libraries = [
-  { title: "Shape", groups: [plugins, schemaRelations, fields] },
-  { title: "State", groups: [state] },
+  { title: "Shape", groups: [schemaRelations, fields] },
+  { title: "State", groups: [plugins, state] },
   { title: "Shape + State", groups: [integration] },
 ];
 

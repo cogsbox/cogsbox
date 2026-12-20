@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { highlight } from "./Code";
-type Props = { file: string; source: string; match?: RegExp };
+type Props = { file: string; source: string; match?: RegExp; revealMatch?: boolean | RegExp };
 
-export function WalkthroughCode({ file, source, match }: Props) {
+export function WalkthroughCode({ file, source, match, revealMatch }: Props) {
   const pane = useRef<HTMLPreElement>(null);
   const previous = useRef<{ file: string; positions: Map<string, number> } | null>(null);
   const seen = new Map<string, number>();
@@ -14,6 +14,17 @@ export function WalkthroughCode({ file, source, match }: Props) {
       seen.set(line, n);
       return { line, key: line + ":" + n };
     });
+
+  useLayoutEffect(() => {
+    if (!revealMatch || !match) return;
+    const pre = pane.current!;
+    const marked = Array.from(pre.querySelectorAll<HTMLElement>('[data-focus="true"]'));
+    const first =
+      revealMatch instanceof RegExp
+        ? (marked.find((line) => revealMatch.test(line.textContent ?? "")) ?? marked[0])
+        : marked[0];
+    if (first) pre.scrollTop = Math.max(0, first.offsetTop - 38);
+  }, [file, match, revealMatch, source]);
 
   useLayoutEffect(() => {
     const before = previous.current;

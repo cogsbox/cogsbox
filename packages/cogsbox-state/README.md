@@ -328,99 +328,107 @@ const isSelected = todos.$index(0).$isSelected;
 
 ## Plugin Chain Methods
 
-For a full plugin how-to (registration, hooks, validation, etc.) see [PLUGINS.md](./PLUGINS.md).
+Chain one call per target, such as `.array({ count })` or `.object({ save })`.
+Put all handlers for the same target in that call. A method named `count` is
+called as `$count()`. State supplies the first argument, a scoped
+`ChainMethodContext`. The remaining arguments and the return type form the
+public method signature.
 
-Plugins can add custom methods to the state builder chain with `.methods(...)`.
-This is useful for reusable behaviours such as uploads, persistence, analytics,
-or domain-specific state actions.
+```ts
+import { createCogsState, createPluginContext, type MethodPath } from 'cogsbox-state';
 
-```typescript
-import { createCogsState, createPluginContext } from 'cogsbox-state';
-import { z } from 'zod';
+const assets = {
+  users: [{ profile: { image: 'avatar.png' } }],
+  gallery: ['cover.png', 'banner.png'],
+};
 
-const { createPlugin } = createPluginContext({
-  options: z.object({
-    bucketPrefix: z.string().optional(),
-  }),
+const { createPlugin } = createPluginContext();
+const media = createPlugin('media')
+  .root({ snapshot: ctx => ctx.$get() })
+  .array({ count: ({ state }) => state.$get().length })
+  .string({ trim: ctx => ctx.$update(ctx.$get().trim()) })
+  .at((s: MethodPath<typeof assets>) => s.users.$.profile.image, {
+    rename: (ctx, name: string) => ctx.state.$update(name),
+  });
+
+const { useCogsState } = createCogsState({ assets }, { plugins: [media] });
+
+// Inside a component
+const files = useCogsState('assets');
+files.gallery.$filter(name => name.endsWith('.png')).$count();
+files.users.$index(0).profile.image.$rename('new.png');
+```
+
+### Choosing a target
+
+- `.root()` applies to the state slice returned by `useCogsState(key)`.
+- `.array()`, `.object()`, `.string()`, `.number()` and `.boolean()` match their respective
+  values. Objects exclude arrays and null.
+- `.primitive()` includes strings, numbers, booleans, null and undefined.
+- `.field()` applies to any node, including the root.
+- `.at(selector, methods)` matches a path relative to a slice. Each `$`
+  matches one array item or object key. Chain multiple calls to add paths.
+
+State reserves built-in names such as `update` and `filter`. Plugins are
+searched in registration order. Within one plugin, the last matching `.at()` definition for a name wins, followed
+by `root`, the specific type, `primitive`, then `field`.
+
+### Typing handlers and selectors
+
+Use `MethodContext<Row[]>` for a method requiring a particular row shape.
+TypeScript only offers that method on compatible arrays. The annotation
+doesn't validate rows at runtime.
+
+```ts
+import type { MethodContext } from 'cogsbox-state';
+
+type Row = { active: boolean };
+const directory = createPlugin('directory').array({
+  count: ctx => ctx.$get().length,
+  activeCount: ({ state }: MethodContext<Row[]>) =>
+    state.$filter(row => row.active).$get().length,
 });
-
-const s3Plugin = createPlugin('s3').methods(({ path, array }) => ({
-  sendToS3: path((state) => state.users.$.profile.image)(
-    async (ctx, bucket: string) => {
-      return upload(ctx.$get(), bucket);
-    }
-  ),
-
-  sendManyToS3: array(async (files, bucket: string) => {
-    return uploadMany(files.$get(), bucket);
-  }),
-
-  sendGalleryToS3: path((state) => state.galleries.$.images).array(
-    async (images, bucket: string) => {
-      const { options } = images.$getPluginContext('s3');
-      return uploadMany(images.$get(), bucket, options?.bucketPrefix);
-    }
-  ),
-}));
-
-const { useCogsState } = createCogsState(initialState, {
-  plugins: [s3Plugin],
-});
 ```
 
-Use the plugin by passing its options to `useCogsState`:
+`ctx.state` is the exact proxy the caller used, including any filters and
+sorting. Use `ctx.options`, `ctx.hookData`, and the metadata helpers directly
+on the same context.
 
-```typescript
-const assets = useCogsState('assets', {
-  s3: { bucketPrefix: 'uploads' },
-});
+When a plugin declares slices with `.initialState()`, selectors can use keys
+from any of those slices. If the same path contains different value types, pass
+the target as the second argument to narrow the handler at compile time and
+check it at runtime.
 
-await assets.users.$index(0).profile.image.$sendToS3('avatars');
-await assets.galleries.$index(0).images.$sendGalleryToS3('gallery');
-await assets.looseImages.$sendManyToS3('images');
+```ts
+const lists = createPlugin('lists')
+  .initialState(() => ({
+    inbox: { items: ['One'] },
+    summary: { items: 1 },
+  }))
+  .at(s => s.items, 'array', {
+    firstItem: ctx => ctx.$get()[0],
+  });
+// Only inbox.items has $firstItem().
 ```
 
-### Method Targets
+For a standalone plugin, type the selector with `MethodPath` and just the
+branch the plugin needs. TypeScript uses that branch to check the selector and
+keeps the method off unrelated paths. The callback records property accesses
+at runtime, so the application doesn't need to supply sample data.
 
-Method helpers decide where a method can run:
-
-- `field(fn)` - any state node
-- `array(fn)` - arrays only
-- `object(fn)` - plain objects only
-- `primitive(fn)` - strings, numbers, booleans, `null`, etc.
-- `boolean(fn)` - booleans only
-- `path(selector)(fn)` - only a matching path
-- `path(selector).array(fn)` - matching path and array value
-
-The `path` helper receives a path-recorder proxy. The `$` segment means "one
-path segment", which naturally matches array item ids internally:
-
-```typescript
-path((state) => state.users.$.profile.image);
+```ts
+type Queue = { instances: Record<string, { status: string }> };
+const jobs = createPlugin('jobs')
+  .at((s: MethodPath<Queue>) => s.instances.$, 'object', {
+    isReady: ctx => ctx.state.status.$get() === 'ready',
+  });
 ```
 
-matches calls like:
-
-```typescript
-assets.users.$index(0).profile.image.$sendToS3('avatars');
-```
-
-Array handlers receive the State array proxy as their first argument. Other
-handlers receive a scoped plugin context. The remaining handler arguments become
-the chain method arguments, and the return type is preserved:
-
-```typescript
-const imagePlugin = createPlugin('images').methods(({ field }) => ({
-  resize: field((ctx, width: number, height: number) => {
-    return resizeImage(ctx.$get(), width, height);
-  }),
-}));
-
-// typed as resize(width: number, height: number): ReturnType<typeof resizeImage>
-state.avatar.resize(200, 200);
-```
-
-If a real state field has the same name as a plugin method, the state field wins.
+`ctx.$update` accepts a value or an updater for the handler's value type.
+For a type-specific target, it checks the replacement's kind before writing,
+including the result of an updater. This check does not validate individual
+row fields. `root`, `field` and a path without a target accept any value kind
+at runtime.
 
 <!-- ### Virtualization for Large Lists
 

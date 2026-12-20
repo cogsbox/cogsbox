@@ -17,7 +17,7 @@ function makePlugin<const Name extends string>(name: Name, owner: string) {
     onUpdate: vi.fn(),
     onFormUpdate: vi.fn(),
     chainMethods: {
-      owner: { target: 'object' as const, handler: () => owner },
+      groups: { object: { owner: () => owner } },
     },
   };
 }
