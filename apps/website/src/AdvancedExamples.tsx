@@ -152,7 +152,13 @@ export function AdvancedExamples({ selected }: { selected?: string }) {
                 {"result" in current ? (
                   <section className="cb-live" aria-label="Schema result">
                     <h3>Result</h3>
-                    <pre>{JSON.stringify(current.result, null, 2)}</pre>
+                    <pre>
+                      {JSON.stringify(
+                        typeof current.result === "function" ? current.result() : current.result,
+                        null,
+                        2,
+                      )}
+                    </pre>
                   </section>
                 ) : (
                   <section className="cb-live" aria-label="Live example">

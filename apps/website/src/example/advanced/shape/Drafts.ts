@@ -10,9 +10,11 @@ const notes = schema({
   }),
   title: s.sqlite({ type: "text" }).client({ value: "Untitled" }),
 });
-const { generateDefaults, isClientRecord } = createSchemaBox({ notes }, {}).notes;
 
-export const result = {
-  draft: isClientRecord(generateDefaults()),
-  saved: isClientRecord({ id: 42, title: "Minutes" }),
+export const result = () => {
+  const { generateDefaults, isClientRecord } = createSchemaBox({ notes }, {}).notes;
+  return {
+    draft: isClientRecord(generateDefaults()),
+    saved: isClientRecord({ id: 42, title: "Minutes" }),
+  };
 };

@@ -23,6 +23,14 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#cogsbox')).toHaveAttribute('aria-busy', 'false');
 });
 
+test('the server renders the draft example before hydration', async ({ request }) => {
+  const response = await request.get('/examples?example=drafts');
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  expect(html).toContain('aria-label="Example menu"');
+  expect(html).toContain('aria-label="Schema result"');
+});
+
 test('all advanced demos have runnable source and fit the viewport', async ({ page }, info) => {
   if (info.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 850 });
   const errors: string[] = [];
