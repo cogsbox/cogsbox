@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { PluginRunner } from "cogsbox-state";
-import { groups, steps, libraries, names, type Library } from "./catalog";
+import {
+  groups,
+  steps,
+  libraries,
+  names,
+  type Library,
+  type StepId,
+  type StateStep,
+} from "./catalog";
 import { Icon } from "./Icons";
 import { CodeTabs } from "./CodeTabs";
 import { ExampleNote } from "./ExampleNote";
@@ -8,25 +16,32 @@ import { WalkthroughCode } from "./WalkthroughCode";
 import { SqlCode } from "./SqlCode";
 import { DirectoryDemo } from "./DirectoryDemo";
 import { FeatureDemo } from "./FeatureDemo";
-import { clientFiles, generated, schemaAt } from "./walkthrough";
+import { clientFiles, generated, type SchemaStep } from "./walkthrough";
+import { ContactRelation } from "./ContactRelation";
 import { client, row } from "./example/conversions";
+import { results as emailChecks } from "./example/checkEmail";
+import schemaSource from "./example/schema.ts?raw";
+import checkEmailSource from "./example/checkEmail.ts?raw";
 
-function ShapeDiagram({ step }: { step: number }) {
-  const schema = schemaAt(step);
+function ShapeDiagram({ step }: { step: SchemaStep }) {
   const {
+    source,
+    match,
     types: [clientType, databaseType],
     sql,
     defaults,
   } = generated(step);
-  const changed = step === 2 ? /active.*(boolean|false)/ : undefined;
+  const changed =
+    step === "fields" ? /selected/ : step === "transforms" ? /active.*(boolean|false)/ : undefined;
+  const file = step === "fields" ? "fields.ts" : "schema.ts";
   return (
     <div className="cb-diagram" data-lib="shape">
       <section className="cb-code cb-definition" aria-label="Contact schema">
         <h3>
           <Icon name="shape" size={20} />
-          Schema <small>schema.ts</small>
+          Schema <small>{file}</small>
         </h3>
-        <WalkthroughCode file="schema.ts" source={schema.source} match={schema.match} />
+        <WalkthroughCode file={file} source={source} match={match} />
       </section>
       <div className="cb-outputs">
         <section>
@@ -35,7 +50,11 @@ function ShapeDiagram({ step }: { step: number }) {
           </h3>
           <div className="cb-types">
             <WalkthroughCode file="Client type" source={clientType!} match={changed} />
-            <WalkthroughCode file="Database type" source={databaseType!} />
+            <WalkthroughCode
+              file="Database type"
+              source={databaseType!}
+              match={step === "fields" ? /source/ : undefined}
+            />
           </div>
         </section>
         <section>
@@ -51,6 +70,33 @@ function ShapeDiagram({ step }: { step: number }) {
             Client defaults
           </h3>
           <WalkthroughCode file="Defaults" source={defaults} match={changed} />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function SchemaValidation() {
+  return (
+    <div className="cb-diagram" data-lib="shape">
+      <section className="cb-code cb-definition" aria-label="Contact schema">
+        <h3>
+          <Icon name="shape" size={20} />
+          Schema <small>schema.ts</small>
+        </h3>
+        <WalkthroughCode file="schema.ts" source={schemaSource} match={/z\.email\(/} />
+      </section>
+      <div className="cb-outputs">
+        <section>
+          <h3>Check two addresses</h3>
+          <WalkthroughCode file="checkEmail.ts" source={checkEmailSource} match={/safeParse/} />
+        </section>
+        <section>
+          <h3>Validation results</h3>
+          <WalkthroughCode
+            file="Validation results"
+            source={JSON.stringify(emailChecks, null, 2)}
+          />
         </section>
       </div>
     </div>
@@ -80,20 +126,24 @@ function TransformResults() {
   );
 }
 
-function StateExample({ step }: { step: number }) {
+function StateExample({ step }: { step: StateStep }) {
   return (
     <div className="cb-state-example">
-      <CodeTabs key={step} files={clientFiles(step)} initial={step === 7 ? 1 : undefined} />
+      <CodeTabs
+        key={step.id}
+        files={clientFiles(step)}
+        initial={step.id === "integration" ? 1 : undefined}
+      />
       <section className="cb-live" aria-label="Live example">
         <h3>
           <Icon name="client" size={20} />
           Live example
         </h3>
-        {step < 7 ? (
-          <DirectoryDemo step={step} />
+        {step.group === "state" ? (
+          <DirectoryDemo step={step.id} />
         ) : (
           <PluginRunner>
-            <FeatureDemo step={step} key={step} />
+            <FeatureDemo step={step.id} key={step.id} />
           </PluginRunner>
         )}
       </section>
@@ -101,13 +151,18 @@ function StateExample({ step }: { step: number }) {
   );
 }
 
-type FeatureProps = { step: number; choose: (step: number) => void };
+type FeatureProps = { step: StepId; choose: (step: StepId) => void };
 
 export function Example({ step, choose }: FeatureProps) {
-  const current = steps[step - 1]!;
+  const current = steps.find(({ id }) => id === step)!;
   return (
-    <div className="cb-builder" data-lib={step >= 3 ? "state" : "shape"}>
+    <div className="cb-builder" data-lib={current.group === "shape" ? "shape" : "state"}>
       <h2 id="examples-title">Explore Shape and State</h2>
+      <p className="cb-walkthrough-intro">
+        We’ll use a contact directory to show where each library fits. Shape describes what the
+        database stores. State lets you edit contacts in React. Together, they let the form use the
+        same field definitions as the database.
+      </p>
       <div className="cb-work">
         <nav id="contact-steps" aria-label="Contact walkthrough">
           {groups.map(({ id, title: groupTitle }) => (
@@ -117,14 +172,15 @@ export function Example({ step, choose }: FeatureProps) {
                 {groupTitle}
               </h3>
               {steps.map(
-                ({ title, group }, i) =>
+                ({ id: stepId, title, group }, i) =>
                   group === id && (
                     <button
-                      key={title}
-                      onClick={() => choose(i + 1)}
-                      aria-current={step === i + 1 ? "step" : undefined}
+                      key={stepId}
+                      data-step={stepId}
+                      onClick={() => choose(stepId)}
+                      aria-current={step === stepId ? "step" : undefined}
                     >
-                      <span aria-hidden="true">0{i + 1}</span>
+                      <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
                       {title}
                       <Icon name="right" />
                     </button>
@@ -138,8 +194,16 @@ export function Example({ step, choose }: FeatureProps) {
             <h3>{current.heading}</h3>
             <ExampleNote>{current.note}</ExampleNote>
           </header>
-          {step < 3 ? <ShapeDiagram step={step} /> : <StateExample step={step} />}
-          {step === 2 && <TransformResults />}
+          {current.group !== "shape" ? (
+            <StateExample step={current} />
+          ) : current.id === "schema-validation" ? (
+            <SchemaValidation />
+          ) : current.id === "relations" || current.id === "query" ? (
+            <ContactRelation step={current.id} />
+          ) : (
+            <ShapeDiagram step={current.id} />
+          )}
+          {step === "transforms" && <TransformResults />}
         </div>
       </div>
     </div>
@@ -156,7 +220,10 @@ export function Installer({ close }: { close: () => void }) {
           <Icon name="close" size={22} />
         </button>
       </div>
-      <p>Choose a package manager, then copy the command for the library you need.</p>
+      <p>
+        You can install either library on its own. Install both to use your schema’s defaults and
+        validation rules in a React form. Both packages are experimental.
+      </p>
       <div className="cb-controls" role="group" aria-label="Package manager">
         {["npm", "pnpm", "yarn"].map((name) => (
           <button

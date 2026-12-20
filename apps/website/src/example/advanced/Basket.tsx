@@ -18,14 +18,19 @@ export default function Basket() {
         <button onClick={() => add("Lamp")}>Add lamp</button>
         <button onClick={() => add("Desk")}>Add desk</button>
       </div>
-      {basket.$get().map((line, index) => (
-        <div key={line.item}>
-          <strong>
-            {line.item} × {line.count}
-          </strong>
-          <button onClick={() => basket.$cut(index)}>Remove</button>
-        </div>
-      ))}
+      {basket.$map((line) => {
+        const item = line.item.$get();
+        return (
+          <div key={item}>
+            <strong>
+              {item} × {line.count.$get()}
+            </strong>
+            <button aria-label={`Remove ${item}`} onClick={() => line.$cutThis()}>
+              Remove
+            </button>
+          </div>
+        );
+      })}
     </>
   );
 }

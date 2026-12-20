@@ -11,6 +11,7 @@ export const contact = schema({
       toClient: (n) => n === 1,
       toDb: (flag) => (flag ? 1 : 0),
     }),
+  channel: s.sqlite({ type: "text" }).client({ value: "email" }),
 });
 
 export const box = createSchemaBox({ contact }, {});

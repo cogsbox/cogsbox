@@ -1,3 +1,4 @@
+import { formatResult } from "./formatResult";
 import { useLayoutEffect, useRef } from "react";
 import { schemaRelations } from "./recipes";
 import { WalkthroughCode } from "./WalkthroughCode";
@@ -100,13 +101,14 @@ function Setup() {
         <Source name="relations.ts" source={mappings} />
         <div>
           <p>
-            <code>createSchemaBox</code> maps the same two columns in both directions. For a team’s
-            roster, Shape matches <code>teams.id</code> to <code>members.teamId</code>. For a
-            member’s team, it reverses the lookup.
+            Studio’s roster starts with the team and needs to find its members. Sam’s profile starts
+            with a member and needs to find his team. Set up both lookups in{" "}
+            <code>createSchemaBox</code> using the same foreign key.
           </p>
           <p>
-            <code>fromKey</code> is the field on the current row. <code>toKey</code> is the field to
-            match in the related table.
+            For the roster, <code>fromKey</code> is the team’s <code>id</code> and{" "}
+            <code>toKey</code> is the member’s <code>teamId</code>. For the profile, start from the
+            member’s <code>teamId</code> and look for a team with that <code>id</code>.
           </p>
           <details>
             <summary>SQLite connection</summary>
@@ -123,18 +125,6 @@ const additions = {
   Profile: { stage: "profiles", source: profiles, label: "Profiles" },
   Junction: { stage: "tags", source: tags, label: "Tags and task links" },
 } as const;
-
-// Keep short records on one line so the relationship is visible beside its query.
-function formatResult(value: unknown, indent = ""): string {
-  const compact = JSON.stringify(value, null, 2).replace(/\n */g, " ");
-  if (value === null || typeof value !== "object" || compact.length <= 52) return compact;
-  const array = Array.isArray(value);
-  const next = indent + "  ";
-  const lines = Object.entries(value).map(
-    ([key, child]) => next + (array ? "" : JSON.stringify(key) + ": ") + formatResult(child, next),
-  );
-  return (array ? "[" : "{") + "\n" + lines.join(",\n") + "\n" + indent + (array ? "]" : "}");
-}
 
 function ExampleBody({ id }: { id: (typeof schemaRelations.items)[number]["id"] }) {
   if (id === "Relations") return <Setup />;
@@ -197,7 +187,7 @@ export function RelationsGuide({
       ref={article}
       className="cb-lab cb-relations"
       data-lib="shape"
-      aria-label="Schema Box relations"
+      aria-label={schemaRelations.title}
     >
       {schemaRelations.items.map((step, i) => (
         <section

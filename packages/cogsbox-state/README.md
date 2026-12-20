@@ -323,7 +323,7 @@ todos.$index(0).$toggleSelected();
 todos.$clearSelected();
 
 // Check if item is selected
-const isSelected = todos.$index(0).isSelected;
+const isSelected = todos.$index(0).$isSelected;
 ```
 
 ## Plugin Chain Methods

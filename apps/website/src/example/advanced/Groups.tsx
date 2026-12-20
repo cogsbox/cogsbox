@@ -9,45 +9,25 @@ const invite = schema({
   address: s.sqlite({ type: "text" }).client(() => z.email("Enter a valid email.")),
 });
 const box = createSchemaBox({ invite }, {});
-const { useCogsState } = createCogsState(
-  { inviteErrors: { name: "", address: "" } },
-  { plugins: [createShapePlugin(box)] },
-);
-const failure = z.object({ issues: z.array(z.object({ message: z.string() })) });
+const { useCogsState } = createCogsState({}, { plugins: [createShapePlugin(box)] });
 
 export default function Groups() {
   const form = useCogsState("invite");
-  const errors = useCogsState("inviteErrors");
-  function check(keys: string[]) {
-    const { results } = form.$validateGroup(keys);
-    for (const result of results) {
-      if (result.key !== "name" && result.key !== "address") continue;
-      errors[result.key].$update(
-        "error" in result && result.error
-          ? (failure.parse(result.error).issues[0]?.message ?? "")
-          : "",
-      );
-    }
-  }
   return (
     <>
       {(["name", "address"] as const).map((key) => (
         <div key={key}>
-          <label>
-            {key}
-            <input
-              value={form[key].$get()}
-              onChange={(e) => {
-                form[key].$update(e.target.value);
-                if (errors[key].$get()) check([key]);
-              }}
-            />
-            {errors[key].$get() && <span role="alert">{errors[key].$get()}</span>}
-          </label>
-          <button onClick={() => check([key])}>Check {key}</button>
+          {form[key].$formElement(({ $inputProps, message }) => (
+            <label>
+              {key}
+              <input {...$inputProps} aria-invalid={!!message} />
+              {message && <span role="alert">{message}</span>}
+            </label>
+          ))}
+          <button onClick={() => form.$validateGroup([key])}>Check {key}</button>
         </div>
       ))}
-      <button onClick={() => check(["name", "address"])}>Check both</button>
+      <button onClick={() => form.$validateGroup(["name", "address"])}>Check both</button>
     </>
   );
 }

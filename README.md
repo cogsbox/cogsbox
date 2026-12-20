@@ -61,7 +61,7 @@ Check the box to see **React true · SQLite 1**. Uncheck it to see **React false
 
 ## Explore further
 
-- [Query SQLite or Cloudflare D1](packages/cogsbox-shape/docs/database.md) with typed inserts, updates and related records.
+- [Query SQLite or Cloudflare D1 with Shape’s ORM](packages/cogsbox-shape/docs/database.md) using typed inserts, updates and related records.
 - [Build a React form](packages/cogsbox-shape/docs/state.md) with defaults and validation from Shape, then connect your own load and save handlers.
 - [Extend State with plugins](packages/cogsbox-state/PLUGINS.md) to add methods to fields and collections.
 - [Run the SQLite playground](apps/playground) to try inserts, partial updates and server-side validation against an in-memory database.

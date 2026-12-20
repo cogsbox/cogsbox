@@ -6,6 +6,7 @@ const notes = schema({
   id: s.sqlite({ type: "int", pk: true }).client({
     value: () => "draft-" + crypto.randomUUID(),
     schema: z.string(),
+    clientPk: true,
   }),
   title: s.sqlite({ type: "text" }).client({ value: "Untitled" }),
 });

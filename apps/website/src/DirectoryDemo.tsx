@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { DirectoryStep } from "./catalog";
 import { Collection, Contact, FilteredContacts, Selection } from "./example/DirectoryFields";
 import { Readout } from "./Readout";
 import { useCogsState } from "./example/directory";
@@ -8,13 +9,13 @@ function FieldReadout({ field }: { field: "email" | "active" }) {
   return <Readout field={field} value={person[field].$get()} />;
 }
 
-function DirectoryView({ step }: { step: number }) {
+function DirectoryView({ step }: { step: "collections" | "filter" }) {
   const contacts = useCogsState("directory").contacts;
   const [onlyActive, setOnlyActive] = useState(
-    () => step === 5 && contacts.$get().some((person) => person.active),
+    () => step === "filter" && contacts.$get().some((person) => person.active),
   );
   const [ascending, setAscending] = useState(true);
-  if (step === 4)
+  if (step === "collections")
     return (
       <>
         <Collection email={`new${contacts.$get().length + 1}@example.com`} />
@@ -41,32 +42,25 @@ function DirectoryView({ step }: { step: number }) {
       {onlyActive && !contacts.$get().some((person) => person.active) && (
         <p>No active contacts. Clear Active only to see everyone.</p>
       )}
-      {step === 6 ? (
-        <Selection onlyActive={onlyActive} ascending={ascending} />
-      ) : (
-        <>
-          <FilteredContacts onlyActive={onlyActive} ascending={ascending} />
-
-          <div className="cb-original">
-            <h4>Original array</h4>
-            {contacts.$get().map((person, i) => (
-              <div key={i}>
-                <small>[{i}]</small>
-                <span>{person.email || "No email"}</span>
-                <code key={String(person.active)} data-active={person.active}>
-                  {String(person.active)}
-                </code>
-              </div>
-            ))}
+      <FilteredContacts onlyActive={onlyActive} ascending={ascending} />
+      <div className="cb-original">
+        <h4>Original array</h4>
+        {contacts.$get().map((person, i) => (
+          <div key={i}>
+            <small>[{i}]</small>
+            <span>{person.email || "No email"}</span>
+            <code key={String(person.active)} data-active={person.active}>
+              {String(person.active)}
+            </code>
           </div>
-        </>
-      )}
+        ))}
+      </div>
     </>
   );
 }
 
-export function DirectoryDemo({ step }: { step: number }) {
-  if (step === 3)
+export function DirectoryDemo({ step }: { step: DirectoryStep }) {
+  if (step === "reactive")
     return (
       <>
         <div className="cb-contact">
@@ -82,7 +76,7 @@ export function DirectoryDemo({ step }: { step: number }) {
     );
   return (
     <div className="cb-directory">
-      <DirectoryView key={step === 4 ? "list" : "view"} step={step} />
+      {step === "selection" ? <Selection /> : <DirectoryView key={step} step={step} />}
     </div>
   );
 }

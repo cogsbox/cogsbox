@@ -17,6 +17,8 @@ yarn add cogsbox-shape zod@^4
 pnpm add cogsbox-shape zod@^4
 ```
 
+For typed queries and writes against SQLite or Cloudflare D1, use the [built-in ORM](./docs/database.md) from `cogsbox-shape/db`.
+
 ## State Plugin
 
 Shape can be used with `cogsbox-state` through the `cogsbox-shape/state` export:

@@ -2,14 +2,14 @@ import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { Icon, Logo } from "../Icons";
 import { AgentArt, ShapeArt, StateArt } from "../Illustrations";
-import { libraries, names, descriptions } from "../catalog";
+import { libraries, names, descriptions, type StepId } from "../catalog";
 import { Example, Installer } from "../Example";
 import { AgentGuide } from "../AgentGuide";
 
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState<StepId>("schema");
   const install = useRef<HTMLDialogElement>(null);
   return (
     <div id="cogsbox" aria-busy={!useHydrated()}>
@@ -46,7 +46,10 @@ function Home() {
                 <div className="cb-intro">
                   <h2>{names[id]}</h2>
                   <p>{descriptions[id]}</p>
-                  <a href="#examples" onClick={() => setStep(id === "shape" ? 1 : 3)}>
+                  <a
+                    href="#examples"
+                    onClick={() => setStep(id === "shape" ? "schema" : "reactive")}
+                  >
                     {id === "shape" ? "Try Shape" : "Try State"} <Icon name="down" size={18} />
                   </a>
                 </div>
@@ -61,9 +64,8 @@ function Home() {
             <div>
               <h2 id="agent-title">A pit of success for coding agents.</h2>
               <p>
-                Shape makes types, transforms and validation explicit in one schema. State exposes
-                typed methods on each field, so agents can update it without tracing handlers across
-                files.
+                An agent adding a form can read the field rules in Shape and use State to update the
+                data.
               </p>
             </div>
             <a href="#ai">

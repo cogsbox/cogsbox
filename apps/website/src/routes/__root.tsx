@@ -10,7 +10,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Try Cogsbox Shape and State. Explore inferred types, generated SQL, two-way transforms, reactive forms and validation.",
+          "See how Cogsbox uses one schema for SQL, TypeScript and validation, then edit that data in a React form.",
       },
     ],
     links: [

@@ -11,10 +11,10 @@ const box = createSchemaBox({ memo }, {});
 // A local adapter stands in for a server.
 let saved = box.memo.generateDefaults();
 const plugin = createShapePlugin(box, {
-  server: {
+  state: {
     memo: {
       save: async ({ value }) => {
-        saved = box.memo.schemas.client.parse(value);
+        saved = value;
         return saved;
       },
       load: async () => saved,

@@ -24,16 +24,17 @@ export function AgentGuide() {
           <h2>Less for AI to guess.</h2>
           <div className="cb-guide-intro">
             <p aria-hidden={lib !== "shape"}>
-              An “Archived” checkbox uses a boolean in React and an integer in SQLite. The field’s
-              transform tells a coding agent exactly how those values map to each other.
+              Suppose you ask an agent to add an Archived checkbox to a contact form. The Shape
+              schema shows what SQLite stores for a checked box and how to turn that value back into
+              a boolean.
             </p>
             <p aria-hidden={lib !== "state"}>
-              A carry-on view shows only part of a packing list. Each checkbox still updates the
-              original item, even after the agent adds alphabetical sorting.
+              Start with a packing list you can check off as you pack. If you ask for a view that
+              shows only carry-on items, each checkbox still edits the item in the full list.
             </p>
             <p aria-hidden={lib !== "plugin"}>
-              A State plugin gives arrays a typed table method. An agent can reuse the same search,
-              sorting and pagination controls wherever the app displays a list.
+              Say you have a searchable table of contacts and want one for companies too. A State
+              plugin lets the agent reuse the table controls and choose columns for the new data.
             </p>
           </div>
         </div>
@@ -52,9 +53,9 @@ export function AgentGuide() {
             ))}
           </div>
           <span className="cb-guidehint">
-            {lib === "shape" && "The highlight shows the rule for the selected file."}
-            {lib === "state" && "The highlight shows which line changes."}
-            {lib === "plugin" && "Each table remembers its settings."}
+            {lib === "shape" && "Select a file to find its rule in the schema."}
+            {lib === "state" && "Select a request to see which line changes."}
+            {lib === "plugin" && "Search for London, switch tables, then come back."}
           </span>
         </div>
         <div className="cb-guide-panels">
@@ -108,8 +109,8 @@ function FieldRules() {
             <ComparisonMark kind="cross" />
             <h3>One field across four files</h3>
             <p>
-              <strong>The rules are scattered.</strong> The agent has to trace both API routes to
-              see which number means “archived” and how to save it.
+              The TypeScript type tells the agent the checkbox uses a boolean. To see which number
+              goes into SQLite and how it comes back out, the agent has to read both API routes.
             </p>
           </div>
           <div className="cb-refs">
@@ -147,8 +148,9 @@ function FieldRules() {
             <ComparisonMark kind="tick" />
             <h3>One Shape definition</h3>
             <p>
-              <strong>The rules are explicit.</strong> The agent can see both types and reuse the
-              same field definition to read and save contacts.
+              Both conversions live beside the field. <code>toDb</code> turns <code>true</code> into{" "}
+              <code>1</code> when saving. <code>toClient</code> reads it back as <code>true</code>,
+              so the checkbox stays checked after a reload.
             </p>
           </div>
           <Code
@@ -170,22 +172,23 @@ const requests = [
     question: "Should the row or its parent handle edits?",
     change: "$toggle",
     answer:
-      "The agent can call it directly from the checkbox without passing an item ID up to the parent.",
+      "The checkbox gets the packed field for its own item. It can update that field without passing an ID back to the list.",
   },
   {
     art: "bag",
     prompt: "Add a carry-on view.",
     question: "Can this view reuse the list’s edit handler?",
     change: "$filter",
-    answer: "The agent adds a filter and reuses the checkbox. It still edits the original item.",
+    answer:
+      "The filtered row still points to the original item. Checking it in the carry-on view checks it in the full list too.",
   },
   {
     art: "sort",
     prompt: "Now sort it A–Z.",
-    question: "Which item does the first row edit now?",
+    question: "Does sorting change what the checkbox edits?",
     change: "$sort",
     answer:
-      "The agent can add a sort and keep the same handler. State tracks the item as it moves.",
+      "If a jacket moves to the first row, its checkbox still marks the jacket as packed. The handler can stay as it is.",
   },
 ] as const;
 
@@ -264,8 +267,8 @@ function AgentDecisions() {
             <ComparisonMark kind="cross" />
             <h3>No established edit pattern</h3>
             <p>
-              <strong>The agent sets the convention.</strong> A shared <code>togglePacked(id)</code>{" "}
-              works well. The next agent has to find it or risk duplicating the update.
+              The agent has to find out how the app identifies items in this list. Using the row
+              number is tempting, but after a sort, it can point to a different item in the data.
             </p>
           </div>
           <div className="cb-requests" role="group" aria-label="Packing list requests">
@@ -291,7 +294,7 @@ function AgentDecisions() {
             <h3>State puts edits on the item</h3>
             <p aria-live="polite">
               <strong>
-                Each row exposes <code>packed.$toggle()</code>.
+                Each row can call <code>packed.$toggle()</code>.
               </strong>{" "}
               {request.answer}
             </p>
@@ -322,8 +325,8 @@ function PluginGuide() {
           <div className="cb-rule-head">
             <h3>One table plugin</h3>
             <p>
-              The plugin adds <code>$table()</code> to arrays of records. It renders the table
-              and handles search, sorting and pagination.
+              <code>$table()</code> gives each array the same controls. The plugin handles details
+              such as returning to the first page when someone enters a new search.
             </p>
           </div>
           <Code file="plugin.tsx" source={plugin} selected={1} />
@@ -332,8 +335,9 @@ function PluginGuide() {
           <div className="cb-rule-head">
             <h3>Different records, same API</h3>
             <p>
-              The next agent picks the columns. Contacts and companies share no fields, but both get
-              the same controls and keep their own settings.
+              Search for London in Contacts and switch to Companies. When you switch back, the
+              Contacts table still has your search. The same plugin runs both tables, and each array
+              keeps its own settings.
             </p>
           </div>
           <div className="cb-table-demo">
@@ -365,8 +369,8 @@ const benefits = {
       title: "Table plugin · $table()",
       description: (
         <>
-          The plugin stores column order, filters and pagination in field metadata.{" "}
-          <a href="/examples?example=register">Explore the table plugin</a>
+          Store the table layout in metadata so you can hide a column and still keep its values in
+          the records. <a href="/examples?example=register">Explore the table plugin</a>
         </>
       ),
     },
@@ -375,8 +379,8 @@ const benefits = {
       title: "Edit history · $history()",
       description: (
         <>
-          An agent adding keyboard shortcuts can call <code>undo()</code> and <code>redo()</code> on
-          the same history the toolbar uses. Both share one timeline.
+          A history plugin could give keyboard shortcuts and toolbar buttons the same undo stack.
+          Undo with the keyboard and the toolbar can redo that edit.
         </>
       ),
     },
@@ -385,8 +389,8 @@ const benefits = {
       title: "Workflows · $machine()",
       description: (
         <>
-          An agent can check <code>can()</code> to enable a Cancel button and call{" "}
-          <code>send()</code> to dispatch the event. Both follow the same transition rules.
+          A workflow plugin could enforce the same rule in the UI and the order editor. For example,
+          let customers cancel until the order ships.
         </>
       ),
     },
@@ -396,19 +400,19 @@ const benefits = {
       art: "views",
       title: "One definition, multiple layers",
       description:
-        "Agents can generate database schemas, client types, validation rules and form defaults from a single field definition.",
+        "When an agent adds a field, you can review how it’s stored, what it starts with and how it’s validated in one place.",
     },
     {
       art: "selection",
       title: "Explicit data boundaries",
       description:
-        "Agents can declare which fields belong exclusively to the database or client. Shape handles what crosses each boundary.",
+        "The schema can say which fields belong in SQLite and which exist only in React. The agent can reuse those rules when it writes the code to load or save a record.",
     },
     {
       art: "relations",
       title: "Schema-aware relationships",
       description:
-        "Agents can compose nested data views from existing relationships, complete with inferred types and generated defaults.",
+        "An agent building a task board can use the existing relation to load each member’s tasks. The query result already has the nested structure the board needs.",
     },
   ],
   state: [
@@ -416,19 +420,19 @@ const benefits = {
       art: "lookup",
       title: "The data is the API",
       description:
-        "Agents follow the structure of your data to discover available operations. Every field exposes methods appropriate to its type.",
+        "A field’s type tells an agent which methods it can call. A checkbox can use the boolean field’s toggle method directly.",
     },
     {
       art: "reactivity",
       title: "Reactivity built into reads",
       description:
-        "Agents can read state where it’s needed. State tracks those dependencies automatically, reducing the need to design selectors and subscriptions.",
+        "An email display can subscribe to the address just by reading it with $get(). When the address changes, State updates the component.",
     },
     {
       art: "plugin",
       title: "Teach agents your own operations",
       description:
-        "Plugins let you attach typed, project-specific methods directly to relevant state paths, giving agents a consistent way to use your existing business logic.",
+        "Attach your upload method to the profile photo field. An agent can reuse it when it builds another editor for the same field.",
     },
   ],
 } as const;

@@ -57,27 +57,44 @@ export function FilteredContacts({ onlyActive, ascending }: View) {
     ));
 }
 
-export function Selection({ onlyActive, ascending }: View) {
+export function Selection() {
   const contacts = useCogsState("directory").contacts;
+  const selected = contacts.$getSelected();
 
   return (
     <>
-      {contacts
-        .$filter((person) => !onlyActive || person.active)
-        .$sort((a, b) =>
-          ascending ? a.email.localeCompare(b.email) : b.email.localeCompare(a.email),
-        )
-        .$list((person) => (
+      {contacts.$list((person) => (
+        <button
+          type="button"
+          className="cb-select-person"
+          aria-pressed={person.$isSelected}
+          onClick={() => person.$toggleSelected()}
+        >
+          {person.email.$get() || "No email"}
+          <span>{person.active.$get() ? "Active" : "Inactive"}</span>
+        </button>
+      ))}
+      {selected ? (
+        <section className="cb-contact cb-selection-detail" aria-label="Selected contact">
+          <h4>Edit contact</h4>
+          {selected.email.$formElement(({ $inputProps }) => (
+            <label>
+              Email
+              <input {...$inputProps} />
+            </label>
+          ))}
           <button
-            className="cb-select-person"
-            aria-pressed={person.$isSelected}
-            onClick={() => person.$setSelected(true)}
+            type="button"
+            role="switch"
+            aria-checked={selected.active.$get()}
+            onClick={() => selected.active.$toggle()}
           >
-            {person.email.$get() || "No email"}
-            <span>{person.active.$get() ? "Active" : "Inactive"}</span>
+            Active
           </button>
-        ))}
-      <p role="status">Selected · {contacts.$getSelected()?.email.$get() || "—"}</p>
+        </section>
+      ) : (
+        <p>Select a contact to edit it.</p>
+      )}
     </>
   );
 }

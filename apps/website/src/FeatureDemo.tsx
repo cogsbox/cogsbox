@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { FormStep } from "./catalog";
 import { Contact, ContactForm, ValidatedForm, type Row } from "./example/contact";
 import { useCogsState } from "./example/setup";
 import { Readout } from "./Readout";
@@ -8,7 +9,7 @@ function FieldReadout({ field }: { field: "email" | "active" }) {
   return <Readout field={field} value={contact[field].$get()} />;
 }
 
-export function FeatureDemo({ step }: { step: number }) {
+export function FeatureDemo({ step }: { step: FormStep }) {
   const [payload, setPayload] = useState<Row>();
   return (
     <>
@@ -19,9 +20,9 @@ export function FeatureDemo({ step }: { step: number }) {
           if ((event.target as HTMLElement).closest('[role="switch"]')) setPayload(undefined);
         }}
       >
-        {step === 7 && <Contact />}
-        {step === 8 && <ContactForm />}
-        {step === 9 && <ValidatedForm onSave={setPayload} />}
+        {step === "integration" && <Contact />}
+        {step === "forms" && <ContactForm />}
+        {step === "validation" && <ValidatedForm onSave={setPayload} />}
       </div>
       <div className="cb-readouts">
         <h4>Contact card</h4>
@@ -40,6 +41,10 @@ export function FeatureDemo({ step }: { step: number }) {
               <div>
                 <dt>active</dt>
                 <dd>{payload.active}</dd>
+              </div>
+              <div>
+                <dt>channel</dt>
+                <dd>{JSON.stringify(payload.channel)}</dd>
               </div>
             </dl>
           </div>

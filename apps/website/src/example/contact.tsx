@@ -35,7 +35,7 @@ export function ContactForm() {
   );
 }
 
-export type Row = ReturnType<typeof box.contact.transforms.toDb>;
+export type Row = ReturnType<typeof box.contact.transforms.parseForDb>;
 
 export function ValidatedForm({ onSave }: { onSave: (row: Row) => void }) {
   const contact = useCogsState("contact");
@@ -59,7 +59,7 @@ export function ValidatedForm({ onSave }: { onSave: (row: Row) => void }) {
       <button
         onClick={() => {
           if (contact.$validateGroup(["email"]).success) {
-            onSave(box.contact.transforms.toDb(contact.$get()));
+            onSave(box.contact.transforms.parseForDb(contact.$get()));
           }
         }}
       >

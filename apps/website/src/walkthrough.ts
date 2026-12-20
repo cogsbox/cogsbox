@@ -1,7 +1,12 @@
+import { z } from "zod";
+import type { ShapeStep, StateStep } from "./catalog";
 import { box as basic } from "./example/basic";
 import { box as transformed } from "./example/transforms";
+import { box as expanded } from "./example/fields";
+import { fieldsSql } from "./example/relations/contacts.json";
 
 import basicSource from "./example/basic.ts?raw";
+import fieldsSource from "./example/fields.ts?raw";
 import transformedSource from "./example/transforms.ts?raw";
 import validatedSource from "./example/schema.ts?raw";
 import directory from "./example/directory.ts?raw";
@@ -10,8 +15,13 @@ import componentCode from "./example/contact.tsx?raw";
 import setupCode from "./example/setup.ts?raw";
 import sql from "./example/contacts.sql?raw";
 
-export function schemaAt(step: number) {
-  if (step === 1) return { box: basic, source: basicSource, match: /sqlite\(/ };
+export type SchemaStep = Exclude<ShapeStep, "relations" | "query" | "schema-validation">;
+
+function schemaAt(step: SchemaStep) {
+  if (step === "schema") return { box: basic, source: basicSource, match: /sqlite\(/ };
+  if (step === "fields") {
+    return { box: expanded, source: fieldsSource, match: /sqlOnly|selected:/ };
+  }
   return {
     box: transformed,
     source: transformedSource,
@@ -38,14 +48,23 @@ function component(source: string, name: string, type?: string) {
 
 type CodeFile = { file: string; source: string; match?: RegExp };
 
-export function clientFiles(step: number): CodeFile[] {
-  if (step < 7) {
-    const example = [
-      { name: "Contact", match: /\$index|\$get|\$toggle|\$update/ },
-      { name: "Collection", match: /\$list|\$toggle|\$insert|\$cut/ },
-      { name: "FilteredContacts", type: "View", match: /\$filter|\$sort|ascending \?|\$toggle/ },
-      { name: "Selection", type: "View", match: /\$isSelected|\$setSelected|\$getSelected/ },
-    ][step - 3]!;
+type ComponentExample = { name: string; type?: string; match: RegExp };
+
+export function clientFiles(step: StateStep): CodeFile[] {
+  if (step.group === "state") {
+    const example: ComponentExample = {
+      reactive: { name: "Contact", match: /\$index|\$get|\$toggle|\$update/ },
+      collections: { name: "Collection", match: /\$list|\$toggle|\$insert|\$cut/ },
+      filter: {
+        name: "FilteredContacts",
+        type: "View",
+        match: /\$filter|\$sort|ascending \?|\$toggle/,
+      },
+      selection: {
+        name: "Selection",
+        match: /\$isSelected|\$toggleSelected|\$getSelected|selected\.email\.\$formElement/,
+      },
+    }[step.id];
     return [
       { file: "directory.ts", source: directory, match: / = createCogsState/ },
       {
@@ -56,12 +75,16 @@ export function clientFiles(step: number): CodeFile[] {
     ];
   }
 
-  const validation = step === 9;
-  const example = [
-    { name: "Contact", match: /useCogsState\(|\$toggle|\$update/ },
-    { name: "ContactForm", match: /\$formElement|\$inputProps/ },
-    { name: "ValidatedForm", type: "Row", match: /message|validateGroup|transforms.toDb\(contact/ },
-  ][step - 7]!;
+  const validation = step.id === "validation";
+  const example: ComponentExample = {
+    integration: { name: "Contact", match: /useCogsState\(|\$toggle|\$update/ },
+    forms: { name: "ContactForm", match: /\$formElement|\$inputProps/ },
+    validation: {
+      name: "ValidatedForm",
+      type: "Row",
+      match: /message|validateGroup|transforms.parseForDb\(contact/,
+    },
+  }[step.id];
   return [
     {
       file: "schema.ts",
@@ -77,16 +100,30 @@ export function clientFiles(step: number): CodeFile[] {
   ];
 }
 
-export function generated(step: number) {
-  const { contact } = schemaAt(step).box;
+export function generated(step: SchemaStep) {
+  const {
+    box: { contact },
+    source,
+    match,
+  } = schemaAt(step);
   const types = (["client", "sql"] as const).map((key) => {
     const shape = contact.schemas[key].shape;
-    const fields = Object.entries(shape).map(
-      ([field, schema]) => "  " + field + ": " + schema.type + ";",
-    );
+    const fields = Object.entries(shape).map(([field, schema]) => {
+      const type =
+        schema instanceof z.ZodEnum
+          ? schema.options.map((value) => JSON.stringify(value)).join(" | ")
+          : schema.type;
+      return "  " + field + ": " + type + ";";
+    });
     return ["type " + (key === "client" ? "Client" : "Database") + " = {", ...fields, "};"].join(
       "\n",
     );
   });
-  return { types, sql: sql.trim(), defaults: JSON.stringify(contact.generateDefaults(), null, 2) };
+  return {
+    source,
+    match,
+    types,
+    sql: step === "fields" ? fieldsSql : sql.trim(),
+    defaults: JSON.stringify(contact.generateDefaults(), null, 2),
+  };
 }

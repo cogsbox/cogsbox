@@ -13,14 +13,21 @@ test('Shape shows the generated outputs before introducing State', async ({ page
   const sql = demo.getByLabel('SQLite', { exact: true });
   const defaults = demo.getByLabel('Defaults', { exact: true });
   await expect(schema).toContainText('email: s.sqlite');
+  await expect(schema).toContainText('.client({ value: "email" })');
   await expect(schema).not.toContainText('.transform(');
   await expect(types).toContainText('active: number');
+  await expect(types).toContainText('email: string');
+  await expect(types).toContainText('channel: string');
   await expect(database).toContainText('active: number');
   await expect(sql).toContainText('CREATE TABLE contacts');
   await expect(sql).toContainText('email TEXT NOT NULL');
   await expect(sql).toContainText('active INTEGER NOT NULL');
+  await expect(sql).toContainText('channel TEXT NOT NULL');
+  await expect(sql).not.toContainText('DEFAULT');
   const originalSql = await sql.innerText();
   await expect(defaults).toContainText('"active": 0');
+  await expect(defaults).toContainText('"email": ""');
+  await expect(defaults).toContainText('"channel": "email"');
   await expect(demo.getByRole('region', { name: 'Client code' })).toHaveCount(0);
 
   await demo.getByRole('button', { name: 'Transforms', exact: true }).click();
@@ -29,9 +36,51 @@ test('Shape shows the generated outputs before introducing State', async ({ page
   await expect(types).toContainText('active: boolean');
   await expect(database).toContainText('active: number');
   await expect(defaults).toContainText('"active": false');
+  await expect(defaults).toContainText('"channel": "email"');
   await expect(demo.locator('.cb-conversions strong')).toHaveText(['true', '0']);
   await expect(demo.getByRole('region', { name: 'Client code' })).toHaveCount(0);
   await expect(sql).toHaveText(originalSql, { useInnerText: true });
+});
+
+test('field types distinguish storage, client values and defaults', async ({ page }) => {
+  const demo = page.locator('#examples');
+  await demo.getByRole('button', { name: 'Field types' }).click();
+  const client = demo.getByLabel('Client type');
+  const db = demo.getByLabel('Database type');
+  await expect(client).toContainText('selected: boolean');
+  await expect(client).not.toContainText('source:');
+  await expect(db).toContainText('source: string');
+  await expect(db).not.toContainText('selected:');
+  const sql = demo.getByLabel('SQLite', { exact: true });
+  await expect(sql).toContainText('source TEXT NOT NULL');
+  await expect(sql).not.toContainText('selected');
+  await expect(demo.getByLabel('Defaults', { exact: true })).toContainText('"selected": false');
+});
+
+test('hasMany loads each matching contact and transforms its active flag', async ({ page }) => {
+  const demo = page.locator('#examples');
+  await demo.getByRole('button', { name: 'Define relations' }).click();
+  await expect(demo.getByLabel('contacts.ts')).toContainText('contacts: s.hasMany()');
+  await expect(demo.getByLabel('SQLite', { exact: true })).toContainText(
+    'FOREIGN KEY (teamId) REFERENCES teams(id)',
+  );
+  const matches = demo.getByRole('table', { name: 'Contact rows' }).locator('[data-focus=true]');
+  await expect(matches.locator('td')).toHaveText(['1', 'Sam', '1', '1', 'Ava', '0']);
+  await demo.getByRole('button', { name: 'Sales' }).click();
+  await expect(matches).toHaveCount(0);
+  await demo.getByRole('button', { name: 'Query relations' }).click();
+  await expect(demo.getByLabel('query.ts')).toContainText('createView({ contacts: true })');
+  const result = demo.getByLabel('Team with contacts');
+  expect(JSON.parse(await result.innerText())).toEqual({ id: 2, name: 'Sales', contacts: [] });
+  await demo.getByRole('button', { name: 'Studio' }).click();
+  expect(JSON.parse(await result.innerText())).toEqual({
+    id: 1,
+    name: 'Studio',
+    contacts: [
+      { teamId: 1, name: 'Sam', active: true },
+      { teamId: 1, name: 'Ava', active: false },
+    ],
+  });
 });
 
 test('State updates the field readouts independently and keeps edits in the directory', async ({
@@ -103,20 +152,36 @@ test('the same row edit works before and after filtering and sorting', async ({ 
   ]);
 });
 
-test('selection follows a contact through sorting and filtering', async ({ page }) => {
+test('selection opens an editor for the original contact and can be cleared', async ({ page }) => {
   const demo = page.locator('#examples');
   await demo.getByRole('button', { name: 'Selection' }).click();
+  const code = demo.getByRole('tabpanel', { name: 'contact.tsx' });
+  await expect(code).toContainText('contacts.$getSelected()');
+  await expect(code).toContainText('person.$toggleSelected()');
   const rows = demo.locator('.cb-select-person');
-  await rows.first().click();
-  const selected = demo.getByRole('status');
-  await expect(selected).toContainText('ava@example.com');
-  await demo.getByRole('button', { name: /Email A/ }).click();
-  await expect(rows.last()).toHaveAttribute('aria-pressed', 'true');
-  await demo.getByRole('button', { name: 'Active only' }).click();
-  await expect(rows).toHaveCount(2);
-  await expect(selected).toContainText('ava@example.com');
-  await demo.getByRole('button', { name: 'Active only' }).click();
-  await expect(rows.last()).toHaveAttribute('aria-pressed', 'true');
+  const editor = demo.getByRole('region', { name: 'Selected contact' });
+  const ava = rows.filter({ hasText: 'ava@example.com' });
+  const sam = rows.filter({ hasText: 'sam@example.com' });
+  await expect(editor).toHaveCount(0);
+  await ava.click();
+  await expect(ava).toHaveAttribute('aria-pressed', 'true');
+  const email = editor.getByRole('textbox', { name: 'Email' });
+  const active = editor.getByRole('switch', { name: 'Active' });
+  await expect(email).toHaveValue('ava@example.com');
+  await expect(active).not.toBeChecked();
+  await active.click();
+  await expect(ava.getByText('Active', { exact: true })).toBeVisible();
+  await email.fill('ava.updated@example.com');
+  await sam.click();
+  await expect(email).toHaveValue('sam@example.com');
+  const edited = rows.filter({ hasText: 'ava.updated@example.com' });
+  await expect(edited).toHaveAttribute('aria-pressed', 'false');
+  await edited.click();
+  await expect(email).toHaveValue('ava.updated@example.com');
+  await expect(active).toBeChecked();
+  await edited.click();
+  await expect(editor).toHaveCount(0);
+  await expect(edited).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('the same contact carries through integration, form binding and validation', async ({
@@ -171,35 +236,43 @@ test('the same contact carries through integration, form binding and validation'
   await input.fill('sam@example.com');
   await save.click();
   await expect(demo.getByRole('alert')).toHaveCount(0);
-  await expect(payload.locator('dd')).toHaveText(['"sam@example.com"', '1']);
+  await expect(payload.locator('dd')).toHaveText(['"sam@example.com"', '1', '"email"']);
   await toggle.click();
   await expect(payload).toBeEmpty();
   await save.click();
-  await expect(payload.locator('dd')).toHaveText(['"sam@example.com"', '0']);
+  await expect(payload.locator('dd')).toHaveText(['"sam@example.com"', '0', '"email"']);
   await page.getByText('Try Shape').click();
   await expect(demo.getByLabel('schema.ts')).not.toContainText('.transform(');
 });
 
-test('all nine steps and generated outputs fit on narrow screens with reduced motion', async ({
+test('all walkthrough steps and generated outputs fit on narrow screens with reduced motion', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const demo = page.locator('#examples');
   const menu = demo.getByRole('navigation');
-  await expect(menu.getByRole('button')).toHaveCount(9);
+  await expect(menu.getByRole('button')).toHaveCount(13);
   for (const width of [1280, 1000, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const [index, step] of (await menu.getByRole('button').all()).entries()) {
+    for (const step of await menu.getByRole('button').all()) {
       await step.click();
       await expect(step).toHaveAttribute('aria-current', 'step');
       const tabs = demo.getByRole('tab');
-      await expect(tabs).toHaveCount(index < 2 ? 0 : index < 6 ? 2 : 3);
-      if (index < 2) await expect(demo.getByLabel('SQLite', { exact: true })).toBeVisible();
-      else {
+      const group = await step.evaluate((el) => el.parentElement!.dataset.lib);
+      const id = await step.getAttribute('data-step');
+      await expect(tabs).toHaveCount(group === 'shape' ? 0 : group === 'state' ? 2 : 3);
+      if (id === 'schema-validation') {
+        const results = demo.getByLabel('Validation results', { exact: true });
+        await expect(results).toContainText('"valid": true');
+        await expect(results).toContainText('Enter a valid email.');
+      } else if (group === 'shape') {
+        const label = id === 'query' ? 'Team with contacts' : 'SQLite';
+        await expect(demo.getByLabel(label, { exact: true })).toBeVisible();
+      } else {
         await expect(demo.getByRole('tabpanel')).toHaveAccessibleName(
-          index === 6 ? 'setup.ts' : 'contact.tsx',
+          id === 'integration' ? 'setup.ts' : 'contact.tsx',
         );
-        if (index === 2 || index === 6 || index === 8) {
+        if (id === 'reactive' || id === 'integration' || id === 'validation') {
           for (const tab of await tabs.all()) {
             await tab.click();
             const panel = demo.getByRole('tabpanel');

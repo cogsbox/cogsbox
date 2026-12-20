@@ -1,0 +1,51 @@
+{
+  "fieldsSql": "CREATE TABLE contacts (\n  email TEXT NOT NULL,\n  active INTEGER NOT NULL,\n  channel TEXT NOT NULL,\n  source TEXT NOT NULL\n);",
+  "sql": "CREATE TABLE teams (\n  id INTEGER PRIMARY KEY,\n  name TEXT NOT NULL\n);\n\nCREATE TABLE contacts (\n  teamId INTEGER NOT NULL,\n  name TEXT NOT NULL,\n  active INTEGER NOT NULL,\n  FOREIGN KEY (teamId) REFERENCES teams(id)\n);",
+  "teams": [
+    {
+      "row": {
+        "id": 1,
+        "name": "Studio"
+      },
+      "client": {
+        "id": 1,
+        "name": "Studio",
+        "contacts": [
+          {
+            "teamId": 1,
+            "name": "Sam",
+            "active": true
+          },
+          {
+            "teamId": 1,
+            "name": "Ava",
+            "active": false
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "id": 2,
+        "name": "Sales"
+      },
+      "client": {
+        "id": 2,
+        "name": "Sales",
+        "contacts": []
+      }
+    }
+  ],
+  "contacts": [
+    {
+      "teamId": 1,
+      "name": "Sam",
+      "active": 1
+    },
+    {
+      "teamId": 1,
+      "name": "Ava",
+      "active": 0
+    }
+  ]
+}

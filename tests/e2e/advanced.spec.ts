@@ -44,7 +44,7 @@ test('all advanced demos have runnable source and fit the viewport', async ({ pa
         await expect(variant).toHaveAttribute('data-selected', 'true');
         count++;
         if (await section.locator('.cb-relations').count()) {
-          await expect(section.locator('.cb-relations > section')).toHaveCount(8);
+          await expect(section.locator('.cb-relations > section')).toHaveCount(9);
           expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
           continue;
         }
@@ -174,16 +174,17 @@ test('one continuous walkthrough connects the schema, stored rows and view resul
   await section.getByText('Clear search').click();
   await search.fill('hasMany');
   await choose('One to many');
-  const guide = section.getByRole('article', { name: 'Schema Box relations' });
+  const guide = section.getByRole('article', { name: 'ORM and relations' });
   await expect(guide.locator('h2')).toHaveText([
     '01Teams and members',
-    '02One to many',
-    '03Many to one',
-    '04Nested relations',
-    '05One to one',
-    '06Many to many',
-    '07Named views',
-    '08Nested defaults',
+    '02ORM reads and writes',
+    '03One to many',
+    '04Many to one',
+    '05Nested relations',
+    '06One to one',
+    '07Many to many',
+    '08Named views',
+    '09Nested defaults',
   ]);
   await expect(guide.getByRole('tab')).toHaveCount(0);
   await expect(section.getByRole('link', { name: 'Stored rows' })).toHaveCount(0);
@@ -221,6 +222,11 @@ test('one continuous walkthrough connects the schema, stored rows and view resul
         .getByLabel('Result')
         .innerText(),
     );
+  expect(await result('orm')).toEqual({
+    added: { id: 5, teamId: 1, name: 'Jo' },
+    moved: { id: 5, teamId: 2, name: 'Jo' },
+    afterDelete: null,
+  });
   expect((await result('many')).members.map((r: { name: string }) => r.name)).toEqual([
     'Sam',
     'Ava',
@@ -248,6 +254,10 @@ test('State methods, metadata and Shape forms respond to edits', async ({ page }
   await topic('State');
   await choose('Merge duplicates');
   await press('Add lamp');
+  await expect(live).toContainText('Lamp × 2');
+  await press('Add desk');
+  await press('Remove Desk');
+  await expect(live).not.toContainText('Desk × 1');
   await expect(live).toContainText('Lamp × 2');
   await choose('Toggle values');
   await press('Code');
